@@ -13,13 +13,16 @@ type fastTickMsg struct{}
 type slowTickMsg struct{}
 type fastRefreshMsg struct{ s *Snapshot }
 type slowRefreshMsg struct{ s *Snapshot }
-type writeResultMsg struct{ status string; ok bool }
+type writeResultMsg struct {
+	status string
+	ok     bool
+}
 type modeSignalMsg struct{}
 type consumeResultMsg struct{ pending bool }
 type clearPendingMsg struct{}
 type reconnectTickMsg struct{}
 type reconnectResultMsg struct {
-	c  *dbus.Client
+	c   *dbus.Client
 	err error
 }
 
@@ -40,22 +43,23 @@ const (
 
 // Model is the root Bubble Tea model.
 type Model struct {
-	client  *dbus.Client
+	client   *dbus.Client
 	snapshot *Snapshot
-	screen  int
-	width   int
-	height  int
+	screen   int
+	width    int
+	height   int
 
-	// Write mode: available in every build.
-	writes  bool
 	// Selection cursor over the combined custom+default profile list (Profiles
 	// screen).
 	profileIndex int
 	// Edit mode for the Keyboard & Lightbar screen: navigate zones, adjust
-	// brightness, commit with Enter, cancel with Esc.
-	editing       bool
-	editLightbar  bool
-	editZone      int
+	// brightness/color channels, commit with Enter, cancel with Esc.
+	editing      bool
+	editLightbar bool
+	editZone     int
+	// editField: value adjusted with ←/→ (0=brightness, 1=red, 2=green, 3=blue).
+	// Tab cycles among the available fields.
+	editField     int
 	editKbScratch []models.KeyboardState
 	editLbScratch *models.LightbarState
 
@@ -73,7 +77,7 @@ type Model struct {
 	// Pending reapply banner: set when the daemon reports a pending mode
 	// re-apply; auto-clears after a short timeout.
 	pendingReapply bool
-	// Channel for the daemon's ModeReapplyPendingChanged signal (phase 2 only).
+	// Channel for the daemon's ModeReapplyPendingChanged signal.
 	signalCh chan *dbus.Signal
 	// Reconnect backoff state: while not healthy we stop issuing fast/slow
 	// refreshes and retry the connection instead, with exponential backoff.
@@ -83,10 +87,9 @@ type Model struct {
 
 func NewModel(c *dbus.Client) *Model {
 	return &Model{
-		client:  c,
+		client:   c,
 		snapshot: &Snapshot{},
-		screen:  0,
-		writes:  writesAvailable(),
+		screen:   0,
 	}
 }
 
@@ -120,11 +123,9 @@ func (m *Model) clampProfileIndex() {
 
 func (m *Model) Init() tea.Cmd {
 	cmds := []tea.Cmd{fastRefresh(m.client, m.snapshot), fastTick(), slowTick(), consumeReapplyPending(m.client)}
-	if m.writes {
-		cmds = append(cmds, ensureSensorDataEnabled(m))
-		if err := m.setupSignalChannel(); err == nil {
-			cmds = append(cmds, signalCmd(m.signalCh))
-		}
+	cmds = append(cmds, ensureSensorDataEnabled(m))
+	if err := m.setupSignalChannel(); err == nil {
+		cmds = append(cmds, signalCmd(m.signalCh))
 	}
 	return tea.Batch(cmds...)
 }
@@ -213,15 +214,15 @@ func (m *Model) onReconnectSuccess(newC *dbus.Client) tea.Cmd {
 	m.reconnecting = false
 	m.backoff = initialReconnectBackoff
 	cmds := []tea.Cmd{fastRefresh(m.client, m.snapshot)}
-	if m.writes {
-		if err := m.setupSignalChannel(); err == nil {
-			cmds = append(cmds, signalCmd(m.signalCh))
-		}
+	if err := m.setupSignalChannel(); err == nil {
+		cmds = append(cmds, signalCmd(m.signalCh))
 	}
 	return tea.Batch(cmds...)
 }
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	m.snapshot.mu.Lock()
+	defer m.snapshot.mu.Unlock()
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
@@ -289,13 +290,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.popup != popupNone {
 			return handlePopupKey(m, msg)
 		}
-		if m.writes {
-			if m.editing {
-				return handleEditKey(m, msg)
-			}
-			if cmd, ok := handleWriteKey(m, msg.String()); ok {
-				return m, cmd
-			}
+		if m.editing {
+			return handleEditKey(m, msg)
+		}
+		if cmd, ok := handleWriteKey(m, msg.String()); ok {
+			return m, cmd
 		}
 		switch msg.String() {
 		case "left", "h":

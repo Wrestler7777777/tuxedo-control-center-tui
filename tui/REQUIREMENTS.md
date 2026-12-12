@@ -1,7 +1,8 @@
 # TUXEDO Control Center — TUI Requirements
 
-Status: requirements document. **Implementation is not started.** This document is the
-contract for what the Go TUI should look like and which daemon functions it must expose.
+Status: requirements contract. The Go TUI is implemented; remaining gaps and hardware
+verification status are tracked in `REMAINING-WORK.md`. This document is the contract for
+what the Go TUI should look like and which daemon functions it must expose.
 It supersedes the "representative" subset in `DESIGN.md`: this file enumerates the **full**
 daemon surface, not just the Phase 1 representative methods.
 
@@ -46,12 +47,12 @@ Out of scope:
 - `GetSensorDataCollectionStatus() -> bool` — sensor collection active; can be written via SetSensorDataCollectionStatus.
 
 ### Displays
-- `GetDisplayModesJSON() -> JSON string` → `IDisplayFreqRes[]`. Each entry: `displayName`, `activeMode`, `displayModes[]` where each mode has `refreshRates: string[]`, `xResolution: number`, `yResolution: number`.
+- `GetDisplayModesJSON() -> JSON string` → `IDisplayFreqRes[]`. Each entry: `displayName`, `activeMode` (an `IDisplayMode`, also present in `displayModes[]`), `displayModes[]` where each mode has `refreshRates: number[]`, `xResolution: number`, `yResolution: number`.
 - `GetForceYUV420OutputSwitchAvailable() -> bool` — yuv420 output switch availability (display-related).
 
 ### GPU
-- `GetIGpuInfoValuesJSON() -> JSON` → `IiGpuInfo` (iGpu: { name, maxFrequency, currentFrequency, maxFanSpeed?, currentFanSpeed?, currentUsage, currentMemoryUsage, maxMemoryUsage, driverVersion, currentMemoryUsageMiB?, maxMemoryUsageMiB? } — mirror TS interface exactly; all-optional fields)
-- `GetDGpuInfoValuesJSON() -> JSON` → `IdGpuInfo` (same shape, dGpu)
+- `GetIGpuInfoValuesJSON() -> JSON` → `IiGpuInfo` { temp, coreFrequency, maxCoreFrequency, powerDraw, vendor } (mirror `src/common/models/TccGpuValues.ts` exactly)
+- `GetDGpuInfoValuesJSON() -> JSON` → `IdGpuInfo` { coreFrequency, maxCoreFrequency, powerDraw, maxPowerLimit, enforcedPowerLimit, d0MetricsUsage? }
 - `GetIGpuAvailable() -> int`
 - `GetDGpuAvailable() -> int`
 - `GetPrimeState() -> string` — DRI_PRIME / PRIME state (e.g. integrated/mixed/nvidia).
@@ -67,7 +68,7 @@ Out of scope:
 ### Fans and sensors
 - `GetFanDataJSON() -> JSON` → `IDBusFanData { cpu: FanData, gpu1: FanData, gpu2: FanData }`
   - `FanData { speed: TimeData, temp: TimeData }`
-  - `TimeData { timestamp: { signature: 'x', value: number }, data: number[] }` (speed in RPM, temp in °C/K as daemon emits)
+  - `TimeData { timestamp: { signature: 'x', value: number }, data: number }` (single scalar reading per fan, not a series; speed in RPM, temp in °C/K as daemon emits)
 - `GetFansMinSpeed() -> int` — minimum fan speed threshold (RPM or % as daemon returns)
 - `GetFansOffAvailable() -> bool`
 - `GetSensorDataCollectionStatus() -> bool`
@@ -75,12 +76,12 @@ Out of scope:
 
 ### Profiles
 - `GetActiveProfileJSON() -> JSON` → `TccProfile`
-- `GetProfilesJSON() -> JSON` → `SystemProfile[]` (ENERGYSAVE, SILENT, MAXPERFORMACE, ENTERTAINMENT)
+- `GetProfilesJSON() -> JSON` → `TccProfile[]` (daemon emits `defaultProfiles.concat(customProfiles)`; the numeric `SystemProfile` enum is daemon-internal, not on the wire)
 - `GetCustomProfilesJSON() -> JSON` → `TccProfile[]` (or empty)
 - `GetDefaultProfilesJSON() -> JSON` → `TccProfile[]`
 - `GetDefaultValuesProfileJSON() -> JSON` → default values profile (TccProfile)
 - `ODMProfilesAvailable() -> []string` (string array)
-- `ODMPowerLimitsJSON() -> JSON` → `{ id, powerLimit, ... }[]` (mirror TS ODMPowerLimit[])
+- `ODMPowerLimitsJSON() -> JSON` → `TDPInfo[]` { min, max, current, descriptor } (mirror `src/native-lib/TuxedoIOAPI.ts`)
 - `TccProfile` shape: display?, cpu?, webcam?, fan?, odmProfile?, odmPowerLimits?, nvidiaPowerCTRLProfile? (mirror TS `TccProfile` exactly; all sub-fields optional)
 
 ### Keyboard and lightbar
@@ -90,12 +91,12 @@ Out of scope:
 - `GetLightbarStatesJSON() -> JSON` → `LightbarStateInterface | null`
 
 ### Charging
-- `GetChargingProfilesAvailable() -> string[]` (string array)
+- `GetChargingProfilesAvailable() -> string` (JSON-encoded `string[]`; D-Bus out `s`)
 - `GetCurrentChargingProfile() -> string`
-- `GetChargingPrioritiesAvailable() -> string[]`
+- `GetChargingPrioritiesAvailable() -> string` (JSON-encoded `string[]`; D-Bus out `s`)
 - `GetCurrentChargingPriority() -> string`
-- `GetChargeStartAvailableThresholds() -> string[]` (string array)
-- `GetChargeEndAvailableThresholds() -> string[]`
+- `GetChargeStartAvailableThresholds() -> string` (JSON-encoded `number[]`; D-Bus out `s`)
+- `GetChargeEndAvailableThresholds() -> string` (JSON-encoded `number[]`; D-Bus out `s`)
 - `GetChargeStartThreshold() -> int` (TS: number; D-Bus out `'i'`)
 - `GetChargeEndThreshold() -> int`
 - `GetChargeType() -> string` — one of ChargeType enum: Unknown, N/A, Trickle, Fast, Standard, Adaptive, Custom, LongLife, Bypass
@@ -105,7 +106,7 @@ Out of scope:
 - `GetIGpuAvailable()`/`GetDGpuAvailable()` double-as for GPU availability used by GPU screen.
 
 ### Settings
-- `GetSettingsJSON() -> JSON` → `ITccSettings` (full shape: stateMap { power_ac, power_bat }; keyboardStates: KeyboardStateInterface[]; lightbarStates: LightbarStateInterface | null; display?; webcam?; fan?; odmProfile?; odmPowerLimits?; nvidiaPowerCTRLProfile?; plus other top-level fields mirror the TS interface).
+- `GetSettingsJSON() -> JSON` → `ITccSettings` (full shape: fahrenheit; stateMap { power_ac, power_bat }; shutdownTime: string|null; cpuSettingsEnabled; fanControlEnabled; keyboardBacklightControlEnabled; ycbcr420Workaround; chargingProfile: string|null; chargingPriority: string|null; keyboardBacklightStates?; keyboardStates: KeyboardStateInterface[]; lightbarStates: LightbarStateInterface|null — mirror `src/common/models/TccSettings.ts` exactly).
 - `ConsumeModeReapplyPending() -> bool` — one-shot; reads and clears "reapply pending" flag. Distinct from the signal.
 
 ### Pending/pending changes
@@ -205,12 +206,12 @@ Navigation: left/right arrow keys (`h`/`l`) switch screens; `q`/Ctrl-C quits.
   default are built-in). The TUI is not run as sudo; only the tccd call is elevated via pkexec.
 
 ### 3. Fans & Sensors
-- Per-fan speed/temp time series (CPU/GPU1/GPU2) from GetFanDataJSON.
+- Per-fan speed/temp (CPU/GPU1/GPU2) from `GetFanDataJSON` (latest scalar reading per fan).
 - `GetFansMinSpeed`, `GetFansOffAvailable`, `GetSensorDataCollectionStatus` (always on — enforced at startup, not toggleable).
 - Aquaris availability badge.
 
 ### 4. GPU & Power
-- I/D GPU info (name, freq, fan, memory, usage) from `GetIGpuInfoValuesJSON` / `GetDGpuInfoValuesJSON`.
+- I/D GPU info (iGPU: temp, core/max frequency, power draw, vendor; dGPU: core/max frequency, power draw, max/enforced power limit, D0 metrics) from `GetIGpuInfoValuesJSON` / `GetDGpuInfoValuesJSON`.
 - Power draw and max power limit (`GetCpuPowerValuesJSON`).
 - Prime state (`GetPrimeState`).
 - NVIDIA PowerCTRL section: available, min/max/default power limit (`GetNVIDIAPowerCTRL*`), unsupported-TGP badge.
@@ -238,7 +239,7 @@ Go structs mirror TS interfaces; JSON tags must match what the daemon emits (sna
 
 ## Packaging and constraints
 
-- New Go module under `tui/` with its own `go.mod` (module name e.g. `github.com/tuxedo-software/tuxedo-control-center/tui`).
+- New Go module under `tui/` with its own `go.mod` (module `github.com/tuxedocomputers/tuxedo-control-center/tui`).
 - Opt-in build via `make tui`; not built by default alongside the GUI.
 - `make tui` produces a static binary (`bin/tcc-tui`).
 - Foreground app: no systemd user unit / auto-start at login.
@@ -250,13 +251,13 @@ Go structs mirror TS interfaces; JSON tags must match what the daemon emits (sna
 Go structs mirror the TypeScript interfaces exactly (field names, types, JSON tags matching daemon output — camelCase as emitted by `TccDBusInterface` JSON.stringify; do not snake_case them).
 
 - `TccProfile`: `{ display?; cpu?; webcam?; fan?; odmProfile?; odmPowerLimits?; nvidiaPowerCTRLProfile? }` — all sub-fields optional.
-- `IDisplayFreqRes[]`: `{ displayName: string; activeMode: string; displayModes: IDisplayMode[] }`; `IDisplayMode { refreshRates: string[]; xResolution: number; yResolution: number }`.
-- `IiGpuInfo` / `IdGpuInfo`: identical shape (iGpu/dGpu); all sub-fields optional (name, maxFrequency, currentFrequency, maxFanSpeed?, currentFanSpeed?, currentUsage, currentMemoryUsage, maxMemoryUsage, driverVersion, currentMemoryUsageMiB?, maxMemoryUsageMiB?). `IDeviceCounts` for availability.
-- `IDBusFanData { cpu: FanData; gpu1: FanData; gpu2: FanData }`; `FanData { speed: TimeData; temp: TimeData }`; `TimeData { timestamp: { signature: "x"; value: number }; data: number[] }`.
+- `IDisplayFreqRes[]`: `{ displayName: string; activeMode: IDisplayMode; displayModes: IDisplayMode[] }`; `IDisplayMode { refreshRates: number[]; xResolution: number; yResolution: number }`.
+- `IiGpuInfo`: `{ temp: number; coreFrequency: number; maxCoreFrequency: number; powerDraw: number; vendor: string }`. `IdGpuInfo`: `{ coreFrequency: number; maxCoreFrequency: number; powerDraw: number; maxPowerLimit: number; enforcedPowerLimit: number; d0MetricsUsage?: boolean }` (mirror `TccGpuValues.ts`). GPU availability comes from `GetIGpuAvailable`/`GetDGpuAvailable` (out `i`); `IDeviceCounts` is daemon-internal, not on the wire.
+- `IDBusFanData { cpu: FanData; gpu1: FanData; gpu2: FanData }`; `FanData { speed: TimeData; temp: TimeData }`; `TimeData { timestamp: { signature: "x"; value: number }; data: number }`.
 - `ICpuPower { powerDraw: number; maxPowerLimit?: number }`.
-- `ITccSettings`: full shape (stateMap { power_ac, power_bat }; keyboardStates: KeyboardStateInterface[]; lightbarStates: LightbarStateInterface | null; display?; webcam?; fan?; odmProfile?; odmPowerLimits?; nvidiaPowerCTRLProfile?; plus other top-level fields — mirror the TS interface exactly, do not invent fields).
+- `ITccSettings`: full shape (fahrenheit; stateMap { power_ac, power_bat }; shutdownTime: string|null; cpuSettingsEnabled; fanControlEnabled; keyboardBacklightControlEnabled; ycbcr420Workaround; chargingProfile: string|null; chargingPriority: string|null; keyboardBacklightStates?; keyboardStates: KeyboardStateInterface[]; lightbarStates: LightbarStateInterface|null — mirror `TccSettings.ts` exactly, do not invent fields).
 - `KeyboardCapabilitiesInterface`, `LightbarCapabilitiesInterface`, `KeyboardStateInterface`, `LightbarStateInterface`: mirror TS interfaces as-is; do not invent fields.
-- `SystemProfile`: string enum (ENERGYSAVE, SILENT, MAXPERFORMACE, ENTERTAINMENT).
+- `SystemProfile`: daemon-internal numeric enum (ENERGYSAVE, SILENT, MAXPERFORMACE, ENTERTAINMENT); not part of the D-Bus wire format — profile lists are `TccProfile[]`.
 - `ChargeType`: string enum (Unknown, N/A, Trickle, Fast, Standard, Adaptive, Custom, LongLife, Bypass).
 
 Unmarshal handling: any JSON-returning method that fails to unmarshal into its typed struct returns an error to the screen layer — never panic; the screen shows an error state with the raw failure message. A snapshot re-fetch that fails entirely is reported via the health banner, not silently.
