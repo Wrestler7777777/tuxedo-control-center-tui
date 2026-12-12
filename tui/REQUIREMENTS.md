@@ -132,6 +132,21 @@ Write semantics:
 - Validate input locally before sending (e.g. show only available charging profiles/priorities/thresholds; reject invalid charge type).
 - On `false` from the daemon, surface the error and revert UI optimistic change.
 - No daemon spawning, no replay of failed writes.
+- Profile **creation, editing, and deletion** are not D-Bus writes — the daemon exposes no
+  create/edit/delete method. The TUI performs all three via the tccd binary through pkexec
+  (see §2 "Add profile popup", "Edit profile popup", and "Delete profile popup"), mirroring
+  the GUI.
+
+## Editing UX
+
+All value edits happen inline, in place — never through a separate prompt or a detached
+field:
+
+- The focused zone/field is marked (`▸`, green) and its current value highlighted.
+- Adjusting the value (`←`/`→` for numeric fields) updates it live and redraws the screen
+  immediately.
+- `Enter` saves the edit; `Esc` cancels it (reverting to the last saved values).
+- `q` quits the app even while an edit is open.
 
 ## Signals / events
 
@@ -162,8 +177,32 @@ Navigation: left/right arrow keys (`h`/`l`) switch screens; `q`/Ctrl-C quits.
 ### 2. Profiles
 - List of profiles (system + custom + default) with active marker.
 - `j` / down = move selection down; `k` / up = move selection up; only `Enter` applies the selected profile (interactive: `SetTempProfile` / `SetTempProfileById`).
-- `k` = delete/remove a custom profile? Out of scope for daemon (no delete method); do **not** expose.
 - Show `ODMProfilesAvailable`, `ODMPowerLimitsJSON`, default values profile.
+- **Add profile popup** (trigger `a`): a text field for the profile name plus **OK** / **Cancel**.
+  - **OK** creates a new custom profile with default settings — copy the default-values profile,
+    assign the typed name and a freshly generated id — then persist it by invoking the tccd
+    binary: `pkexec <tccd> --new_profiles <tmpfile>`. The daemon has **no D-Bus create method**
+    (its profile writers only *apply* profiles), so this mirrors the GUI: a privileged write to
+    `/etc/tcc/profiles` plus a SIGHUP reload. The TUI is **not** run as sudo; only the tccd call
+    is elevated via pkexec (polkit auth prompt).
+  - **Cancel** closes the popup without changes.
+- **Edit profile popup** (trigger `e`, cursor on a profile): edits every attribute of the
+  selected profile across its groups — display (brightness, refreshRate, x/yResolution),
+  cpu (onlineCores, scaling min/max frequency, energy-performance preference, noTurbo),
+  webcam (status), fan (fanProfile, min/max/offset fanspeed), odmProfile (name),
+  odmPowerLimits (tdpValues), nvidiaPowerCTRLProfile (cTGPOffset).
+  - **Save** rewrites the profile in the list and persists it via `pkexec <tccd> --new_profiles
+    <tmpfile>` — the same privileged write as add-profile. Only **custom** profiles are
+    editable (system/default profiles are built-in). The TUI is not run as sudo; only the
+    tccd call is elevated via pkexec.
+  - **Cancel** closes without changes.
+- **Delete profile popup** (trigger `d`, cursor on a custom profile): a confirmation popup —
+  "Really delete this profile?". Confirming (`y`/`Y`/Enter) removes the selected custom
+  profile from the custom list (matched by id) and persists it via `pkexec <tccd>
+  --new_profiles <tmpfile>` — the same privileged write as add/edit, mirroring the GUI's
+  `deleteCustomProfile` (filter by id, then `pkexecWriteCustomProfilesAsync`). Cancelling
+  (`n`/`N`/Esc) closes without changes. Only **custom** profiles are deletable (system and
+  default are built-in). The TUI is not run as sudo; only the tccd call is elevated via pkexec.
 
 ### 3. Fans & Sensors
 - Per-fan speed/temp time series (CPU/GPU1/GPU2) from GetFanDataJSON.

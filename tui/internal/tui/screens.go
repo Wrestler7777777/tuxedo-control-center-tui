@@ -21,6 +21,7 @@ var (
 	styleTabOn  = lipgloss.NewStyle().Bold(true).Padding(0, 1).Background(lipgloss.Color("#1F3A5F")).Foreground(lipgloss.Color("#FFFFFF"))
 	styleBanner = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#111111")).Background(lipgloss.Color("#EE9900")).Padding(0, 1)
 	stylePending = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#111111")).Background(lipgloss.Color("#FFC300")).Padding(0, 1)
+	styleFocus   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#111111")).Background(lipgloss.Color("#7FD7FF"))
 )
 
 func render(m *Model) string {
@@ -70,6 +71,8 @@ func render(m *Model) string {
 	b.WriteString("\n\n")
 	if m.editing {
 		b.WriteString(styleDim.Render(editHints(m)))
+	} else if m.popup != popupNone {
+		b.WriteString(styleDim.Render("q quit   " + popupHints(m)))
 	} else if m.writes {
 		hints := perScreenHints(m.screen)
 		if hints != "" {
@@ -91,6 +94,9 @@ func render(m *Model) string {
 }
 
 func renderBody(m *Model) string {
+	if m.popup != popupNone {
+		return renderProfilePopup(m)
+	}
 	switch m.screen {
 	case 0:
 		return screenDashboard(m)
@@ -121,6 +127,54 @@ func boolStr(b bool) string {
 	return "no"
 }
 
+// pctStr renders a value (0..max) as a percentage of its maximum, mirroring
+// the GUI's (value/maxBrightness)*100 brightness scaling. A non-positive max
+// falls back to the raw value.
+func pctStr(value, max float64) string {
+	if max <= 0 {
+		return fmt.Sprintf("%.1f", value)
+	}
+	return fmt.Sprintf("%.1f%%", value/max*100)
+}
+
+// tdpListStr renders ODM TDP values as a readable list in watts.
+func tdpListStr(vals []float64) string {
+	parts := make([]string, len(vals))
+	for i, v := range vals {
+		parts[i] = fmt.Sprintf("%.1f W", v)
+	}
+	return strings.Join(parts, ", ")
+}
+
+// rgbScaleStr renders R/G/B values together with their per-channel maxima so
+// the colour scale is visible, mirroring the GUI's colour inputs. Maxima that
+// are not reported (0) are omitted from the annotation.
+func rgbScaleStr(r, g, b, maxR, maxG, maxB float64) string {
+	s := fmt.Sprintf("%.0f/%.0f/%.0f", r, g, b)
+	if maxR > 0 || maxG > 0 || maxB > 0 {
+		s += fmt.Sprintf(" (max %.0f/%.0f/%.0f)", maxR, maxG, maxB)
+	}
+	return s
+}
+
+// fptr dereferences a *float64, returning 0 when it is nil.
+func fptr(f *float64) float64 {
+	if f == nil {
+		return 0
+	}
+	return *f
+}
+
+// focusPct renders a brightness value as a percentage of its maximum,
+// highlighting it when it is the field being edited.
+func focusPct(value, max float64, focused bool) string {
+	s := pctStr(value, max)
+	if focused {
+		return styleFocus.Render(s)
+	}
+	return s
+}
+
 func screenDashboard(m *Model) string {
 	s := m.snapshot
 	var b strings.Builder
@@ -132,6 +186,21 @@ func screenDashboard(m *Model) string {
 	b.WriteString(kv("CPU power", fmt.Sprintf("%.1f W", s.CpuPower.PowerDraw))); b.WriteString("\n")
 	b.WriteString(kv("iGPU", fmt.Sprintf("temp %.1f deg  core %.0f MHz  %.1f W", s.IIGpuInfo.Temp, s.IIGpuInfo.CoreFrequency, s.IIGpuInfo.PowerDraw)))
 	b.WriteString("\n")
+	b.WriteString(kv("Fan hwmon", boolStr(s.FanHwmonAvailable)))
+	b.WriteString("\n")
+	b.WriteString(kv("WMI", boolStr(s.TuxedoWmiAvailable)))
+	b.WriteString("\n")
+	b.WriteString(kv("Aquaris", boolStr(s.HasAquaris)))
+	b.WriteString("\n")
+	b.WriteString(kv("Webcam software", boolStr(s.WebcamSWAvailable)+" — "+boolStr(s.WebcamSWStatus)))
+	b.WriteString("\n")
+	b.WriteString(kv("Sensor data collection", boolStr(s.SensorDataStatus)))
+	b.WriteString("\n")
+	b.WriteString(kv("iGPU available", boolStr(s.IGpuAvailable > 0)))
+	b.WriteString("\n")
+	b.WriteString(kv("dGPU available", boolStr(s.DGpuAvailable > 0)))
+	b.WriteString("\n")
+	b.WriteString(kv("iGPU", fmt.Sprintf("temp %.1f C  core %.0f MHz  %.1f W", s.IGpuInfo.Temp, s.IGpuInfo.CoreFrequency, s.IGpuInfo.PowerDraw)))
 	b.WriteString(kv("dGPU", fmt.Sprintf("core %.0f/%.0f MHz  power %.1f W  limit %.1f W", s.DGpuInfo.CoreFrequency, s.DGpuInfo.MaxCoreFrequency, s.DGpuInfo.PowerDraw, s.DGpuInfo.MaxPowerLimit)))
 	b.WriteString("\n")
 	b.WriteString(kv("CPU fan", fmt.Sprintf("%.1f RPM @ %.1f C", s.FanData.CPU.Speed.Data, s.FanData.CPU.Temp.Data))); b.WriteString("\n")
@@ -139,6 +208,7 @@ func screenDashboard(m *Model) string {
 	b.WriteString(kv("GPU2 fan", fmt.Sprintf("%.1f RPM @ %.1f C", s.FanData.GPU2.Speed.Data, s.FanData.GPU2.Temp.Data))); b.WriteString("\n")
 	if s.ActiveProfile.Name != "" {
 		b.WriteString(kv("Active profile", s.ActiveProfile.Name)); b.WriteString("\n")
+		b.WriteString(profileDetailsLines(s.ActiveProfile))
 	}
 	b.WriteString(kv("Charge type", string(s.ChargeType))); b.WriteString("\n")
 	b.WriteString(kv("Charge start/end", fmt.Sprintf("%d%% / %d%%", s.ChargeStartThreshold, s.ChargeEndThreshold))); b.WriteString("\n")
@@ -169,14 +239,25 @@ func renderProfileRow(m *Model, idx int, p models.Profile) string {
 	return fmt.Sprintf("  %s%s", prefix, name)
 }
 
+// formatFreqGHz renders a CPU scaling frequency (stored in kHz) in GHz,
+// mirroring the GUI's formatCpuFrequency (value/1e6, "<0.1 GHz" below 0.1 GHz)
+// plus the FrequencyConfig.ReducedFrequency sentinel (-1) shown as "reduced".
+func formatFreqGHz(v float64) string {
+	if v == -1 {
+		return "reduced"
+	}
+	ghz := v / 1e6
+	if ghz > 0 && ghz < 0.1 {
+		return "<0.1 GHz"
+	}
+	return fmt.Sprintf("%.1f GHz", ghz)
+}
+
 func formatScalingMax(v *float64) string {
 	if v == nil {
 		return "(unset)"
 	}
-	if *v == -1 {
-		return "reduced"
-	}
-	return fmt.Sprintf("%.0f", *v)
+	return formatFreqGHz(*v)
 }
 
 func screenProfiles(m *Model) string {
@@ -356,14 +437,30 @@ func screenKeyboard(m *Model) string {
 	b.WriteString(styleHead.Render("Keyboard capabilities:")); b.WriteString("\n")
 	b.WriteString(kv("Zones", fmt.Sprintf("%d", s.KeyboardCaps.Zones))); b.WriteString("\n")
 	b.WriteString(kv("Max brightness", fmt.Sprintf("%.1f", s.KeyboardCaps.MaxBrightness))); b.WriteString("\n")
+	if len(s.KeyboardCaps.Modes) > 0 {
+		modes := make([]string, len(s.KeyboardCaps.Modes))
+		for i, md := range s.KeyboardCaps.Modes {
+			modes[i] = fmt.Sprintf("%d", md)
+		}
+		b.WriteString(kv("Modes", strings.Join(modes, ", ")))
+		b.WriteString("\n")
+	}
 	if s.KeyboardCaps.MaxRed != nil {
 		b.WriteString(kv("Max red", fmt.Sprintf("%.1f", *s.KeyboardCaps.MaxRed))); b.WriteString("\n")
 	}
-	if len(s.KeyboardStates) > 0 {
+	if m.editing && !m.editLightbar {
 		b.WriteString("\n")
 		b.WriteString(styleHead.Render("Keyboard states:")); b.WriteString("\n")
+		for i, st := range m.editKbScratch {
+			b.WriteString(keyboardStateRow(i, st, m.editZone, m.editField, s.KeyboardCaps))
+			b.WriteString("\n")
+		}
+	} else if len(s.KeyboardStates) > 0 {
+		b.WriteString("\n")
+		b.WriteString(styleHead.Render("Keyboard states:"))
+		b.WriteString("\n")
 		for i, st := range s.KeyboardStates {
-			b.WriteString(kv(fmt.Sprintf("Zone %d", i), fmt.Sprintf("mode %d  brightness %.1f  %.1f/%.1f/%.1f", st.Mode, st.Brightness, st.Red, st.Green, st.Blue)))
+			b.WriteString(kv(fmt.Sprintf("Zone %d", i), fmt.Sprintf("mode %d  brightness %s  %s", st.Mode, pctStr(st.Brightness, s.KeyboardCaps.MaxBrightness), rgbScaleStr(st.Red, st.Green, st.Blue, fptr(s.KeyboardCaps.MaxRed), fptr(s.KeyboardCaps.MaxGreen), fptr(s.KeyboardCaps.MaxBlue)))))
 			b.WriteString("\n")
 		}
 	}
@@ -373,7 +470,7 @@ func screenKeyboard(m *Model) string {
 	b.WriteString(kv("Max red", fmt.Sprintf("%.1f", s.LightbarCaps.MaxRed))); b.WriteString("\n")
 	b.WriteString(kv("Max green", fmt.Sprintf("%.1f", s.LightbarCaps.MaxGreen))); b.WriteString("\n")
 	b.WriteString(kv("Max blue", fmt.Sprintf("%.1f", s.LightbarCaps.MaxBlue))); b.WriteString("\n")
-	if s.LightbarStates != nil {
+	if m.editing && m.editLightbar && m.editLbScratch != nil {
 		b.WriteString("\n")
 		b.WriteString(styleHead.Render("Lightbar state:")); b.WriteString("\n")
 		b.WriteString(kv("Brightness", fmt.Sprintf("%.1f", s.LightbarStates.Brightness))); b.WriteString("\n")

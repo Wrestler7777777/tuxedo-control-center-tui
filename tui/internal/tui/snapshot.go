@@ -68,6 +68,7 @@ type Snapshot struct {
 	ChargeStartAvailable []int32
 	ChargeEndAvailable   []int32
 	ChargeType           models.ChargeType
+	Profiles                []models.Profile
 }
 
 // ok clears the consecutive-failure counter for a method that just succeeded.
@@ -303,6 +304,13 @@ func (s *Snapshot) fetchSlow(c *dbus.Client) {
 		s.ok("GetDefaultProfilesJSON")
 	} else {
 		s.fail("GetDefaultProfilesJSON")
+	}
+	var profiles []models.Profile
+	if err := c.GetJSON("GetProfilesJSON", &profiles); err == nil {
+		s.Profiles = profiles
+		s.ok("GetProfilesJSON")
+	} else {
+		s.failErr("GetProfilesJSON", err)
 	}
 	var defVals models.Profile
 	if err := c.GetJSON("GetDefaultValuesProfileJSON", &defVals); err == nil {

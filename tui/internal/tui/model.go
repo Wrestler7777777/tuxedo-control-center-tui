@@ -58,6 +58,15 @@ type Model struct {
 	editZone      int
 	editKbScratch []models.KeyboardState
 	editLbScratch *models.LightbarState
+
+	// Profiles-screen popups: add (a) and edit (e). popupEdit is a deep copy
+	// of the selected custom profile so field adjustments never mutate the
+	// snapshot.
+	popup      popupKind
+	popupName  string
+	popupEdit  models.Profile
+	popupField int
+	popupErr   string
 	// Last write feedback, rendered under the footer.
 	status    string
 	statusErr bool
@@ -81,8 +90,13 @@ func NewModel(c *dbus.Client) *Model {
 	}
 }
 
-// allProfiles returns the combined custom+default profile list in display order.
+// allProfiles returns the daemon's canonical profile list (system + custom +
+// default; GetProfilesJSON = defaultProfiles.concat(customProfiles)). Falls
+// back to custom+default when the combined list is empty.
 func allProfiles(s *Snapshot) []models.Profile {
+	if len(s.Profiles) > 0 {
+		return s.Profiles
+	}
 	all := make([]models.Profile, 0, len(s.CustomProfiles)+len(s.DefaultProfiles))
 	all = append(all, s.CustomProfiles...)
 	all = append(all, s.DefaultProfiles...)
@@ -190,6 +204,12 @@ func (m *Model) onReconnectSuccess(newC *dbus.Client) tea.Cmd {
 	if old != nil && old != newC {
 		_ = old.Close()
 	}
+	// Release any signalCmd goroutine blocked on the old channel before
+	// setupSignalChannel reassigns m.signalCh.
+	if m.signalCh != nil {
+		close(m.signalCh)
+		m.signalCh = nil
+	}
 	m.reconnecting = false
 	m.backoff = initialReconnectBackoff
 	cmds := []tea.Cmd{fastRefresh(m.client, m.snapshot)}
@@ -263,6 +283,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.pendingReapply = false
 		return m, nil
 	case tea.KeyMsg:
+		if msg.String() == "q" || msg.String() == "ctrl+c" {
+			return m, tea.Quit
+		}
+		if m.popup != popupNone {
+			return handlePopupKey(m, msg)
+		}
 		if m.writes {
 			if m.editing {
 				return handleEditKey(m, msg)
@@ -272,8 +298,6 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		switch msg.String() {
-		case "q", "ctrl+c":
-			return m, tea.Quit
 		case "left", "h":
 			m.screen = (m.screen - 1 + len(screens)) % len(screens)
 			return m, nil
