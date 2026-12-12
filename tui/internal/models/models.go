@@ -5,51 +5,51 @@ package models
 
 // Profile is the TccProfile model (src/common/models/TccProfile.ts).
 type Profile struct {
-	ID                  string             `json:"id"`
-	Name               string             `json:"name"`
-	Description        string             `json:"description"`
-	Display            ProfileDisplay     `json:"display"`
-	CPU                ProfileCPU         `json:"cpu"`
-	Webcam             ProfileWebCam      `json:"webcam"`
-	Fan                ProfileFanControl  `json:"fan"`
-	ODMProfile         ODMProfile         `json:"odmProfile"`
-	ODMPowerLimits     ODMPowerLimits     `json:"odmPowerLimits"`
-	NVIDIAPowerCTRL    NVIDIAPowerCtrl    `json:"nvidiaPowerCTRLProfile"`
+	ID              string             `json:"id"`
+	Name            string             `json:"name"`
+	Description     string             `json:"description"`
+	Display         *ProfileDisplay    `json:"display"`
+	CPU             *ProfileCPU        `json:"cpu"`
+	Webcam          *ProfileWebcam     `json:"webcam"`
+	Fan             *ProfileFanControl `json:"fan"`
+	ODMProfile      *ODMProfile        `json:"odmProfile"`
+	ODMPowerLimits  *ODMPowerLimits    `json:"odmPowerLimits"`
+	NvidiaPowerCtrl *NvidiaPowerCtrl   `json:"nvidiaPowerCTRLProfile"`
 }
 
 type ProfileDisplay struct {
-	Brightness   float64 `json:"brightness"`
-	UseBrightness bool  `json:"useBrightness"`
-	RefreshRate  float64 `json:"refreshRate"`
-	UseRefRate   bool   `json:"useRefRate"`
-	XResolution  int    `json:"xResolution"`
-	YResolution  int    `json:"yResolution"`
-	UseResolution bool  `json:"useResolution"`
+	Brightness    float64 `json:"brightness"`
+	UseBrightness bool    `json:"useBrightness"`
+	RefreshRate   float64 `json:"refreshRate"`
+	UseRefRate    bool    `json:"useRefRate"`
+	XResolution   int     `json:"xResolution"`
+	YResolution   int     `json:"yResolution"`
+	UseResolution bool    `json:"useResolution"`
 }
 
 // ScalingMaxFrequency is `number | FrequencyConfig` in TS (FrequencyConfig = -1).
 // nil means unset; a non-nil -1 means "reduced" (FrequencyConfig.ReducedFrequency).
 type ProfileCPU struct {
-	OnlineCores                   int      `json:"onlineCores"`
-	UseMaxPerfGov                bool      `json:"useMaxPerfGov"`
-	ScalingMinFrequency          float64   `json:"scalingMinFrequency"`
-	ScalingMaxFrequency          *float64  `json:"scalingMaxFrequency"`
-	Governor                     string    `json:"governor"`
-	EnergyPerformancePreference  string    `json:"energyPerformancePreference"`
-	NoTurbo                      bool      `json:"noTurbo"`
+	OnlineCores                 int      `json:"onlineCores"`
+	UseMaxPerfGov               bool     `json:"useMaxPerfGov"`
+	ScalingMinFrequency         float64  `json:"scalingMinFrequency"`
+	ScalingMaxFrequency         *float64 `json:"scalingMaxFrequency"`
+	Governor                    string   `json:"governor"`
+	EnergyPerformancePreference string   `json:"energyPerformancePreference"`
+	NoTurbo                     bool     `json:"noTurbo"`
 }
 
-type ProfileWebCam struct {
-	Status  bool `json:"status"`
+type ProfileWebcam struct {
+	Status    bool `json:"status"`
 	UseStatus bool `json:"useStatus"`
 }
 
 type ProfileFanControl struct {
-	UseControl    bool        `json:"useControl"`
-	FanProfile    string      `json:"fanProfile"`
-	MinimumFanspeed float64   `json:"minimumFanspeed"`
-	MaximumFanspeed float64   `json:"maximumFanspeed"`
-	OffsetFanspeed  float64   `json:"offsetFanspeed"`
+	UseControl      bool       `json:"useControl"`
+	FanProfile      string     `json:"fanProfile"`
+	MinimumFanspeed float64    `json:"minimumFanspeed"`
+	MaximumFanspeed float64    `json:"maximumFanspeed"`
+	OffsetFanspeed  float64    `json:"offsetFanspeed"`
 	CustomFanCurve  FanProfile `json:"customFanCurve"`
 }
 
@@ -61,12 +61,20 @@ type ODMPowerLimits struct {
 	TdpValues []float64 `json:"tdpValues"`
 }
 
-type NVIDIAPowerCtrl struct {
+type NvidiaPowerCtrl struct {
 	CTGPOffset float64 `json:"cTGPOffset"`
 }
 
+// TDPInfo (src/native-lib/TuxedoIOAPI.ts) — an ODM power-limit entry.
+type TDPInfo struct {
+	Min        float64 `json:"min"`
+	Max        float64 `json:"max"`
+	Current    float64 `json:"current"`
+	Descriptor string  `json:"descriptor"`
+}
+
 type FanProfile struct {
-	Name     string       `json:"name,omitempty"`
+	Name     string          `json:"name,omitempty"`
 	TableCPU []FanTableEntry `json:"tableCPU,omitempty"`
 	TableGPU []FanTableEntry `json:"tableGPU,omitempty"`
 }
@@ -78,8 +86,8 @@ type FanTableEntry struct {
 
 // IDisplayFreqRes (src/common/models/DisplayFreqRes.ts).
 type DisplayFreqRes struct {
-	DisplayName string       `json:"displayName"`
-	ActiveMode  DisplayMode  `json:"activeMode"`
+	DisplayName  string        `json:"displayName"`
+	ActiveMode   DisplayMode   `json:"activeMode"`
 	DisplayModes []DisplayMode `json:"displayModes"`
 }
 
@@ -103,7 +111,7 @@ type FanEntry struct {
 
 type TimeData struct {
 	Timestamp TimestampVariant `json:"timestamp"`
-	Data      float64         `json:"data"`
+	Data      float64          `json:"data"`
 }
 
 type TimestampVariant struct {
@@ -113,11 +121,11 @@ type TimestampVariant struct {
 
 // IiGpuInfo / IdGpuInfo (src/common/models/TccGpuValues.ts).
 type IGpuInfo struct {
-	Temp          float64 `json:"temp"`
-	CoreFrequency float64 `json:"coreFrequency"`
+	Temp             float64 `json:"temp"`
+	CoreFrequency    float64 `json:"coreFrequency"`
 	MaxCoreFrequency float64 `json:"maxCoreFrequency"`
-	PowerDraw     float64 `json:"powerDraw"`
-	Vendor        string  `json:"vendor"`
+	PowerDraw        float64 `json:"powerDraw"`
+	Vendor           string  `json:"vendor"`
 }
 
 type DGpuInfo struct {
@@ -131,13 +139,13 @@ type DGpuInfo struct {
 
 // ICpuPower (src/common/models/TccPowerSettings.ts).
 type CpuPower struct {
-	PowerDraw    float64 `json:"powerDraw"`
+	PowerDraw     float64  `json:"powerDraw"`
 	MaxPowerLimit *float64 `json:"maxPowerLimit,omitempty"`
 }
 
 // KeyboardCapabilitiesInterface / LightbarCapabilitiesInterface / state interfaces.
 type KeyboardCapabilities struct {
-	Modes        []int    `json:"modes,omitempty"`
+	Modes         []int    `json:"modes,omitempty"`
 	Zones         int      `json:"zones"`
 	MaxBrightness float64  `json:"maxBrightness"`
 	MaxRed        *float64 `json:"maxRed,omitempty"`
@@ -169,18 +177,18 @@ type LightbarState struct {
 
 // ITccSettings (src/common/models/TccSettings.ts).
 type Settings struct {
-	Fahrenheit                 bool             `json:"fahrenheit"`
-	StateMap                   StateMap         `json:"stateMap"`
-	ShutdownTime               *string          `json:"shutdownTime"`
-	CPUSettingsEnabled         bool             `json:"cpuSettingsEnabled"`
-	FanControlEnabled          bool             `json:"fanControlEnabled"`
-	KeyboardBacklightEnabled   bool             `json:"keyboardBacklightControlEnabled"`
-	Ycbcr420Workaround         []any            `json:"ycbcr420Workaround"`
-	ChargingProfile            *string          `json:"chargingProfile"`
-	ChargingPriority           *string          `json:"chargingPriority"`
-	KeyboardBacklightStates    []KeyboardState  `json:"keyboardBacklightStates,omitempty"`
-	KeyboardStates             []KeyboardState  `json:"keyboardStates"`
-	LightbarStates             *LightbarState   `json:"lightbarStates"`
+	Fahrenheit               bool            `json:"fahrenheit"`
+	StateMap                 StateMap        `json:"stateMap"`
+	ShutdownTime             *string         `json:"shutdownTime"`
+	CPUSettingsEnabled       bool            `json:"cpuSettingsEnabled"`
+	FanControlEnabled        bool            `json:"fanControlEnabled"`
+	KeyboardBacklightEnabled bool            `json:"keyboardBacklightControlEnabled"`
+	Ycbcr420Workaround       []any           `json:"ycbcr420Workaround"`
+	ChargingProfile          *string         `json:"chargingProfile"`
+	ChargingPriority         *string         `json:"chargingPriority"`
+	KeyboardBacklightStates  []KeyboardState `json:"keyboardBacklightStates,omitempty"`
+	KeyboardStates           []KeyboardState `json:"keyboardStates"`
+	LightbarStates           *LightbarState  `json:"lightbarStates"`
 }
 
 type StateMap struct {
@@ -188,26 +196,16 @@ type StateMap struct {
 	PowerBAT string `json:"power_bat"`
 }
 
-// SystemProfile / ChargeType string enums.
-type SystemProfile string
-
-const (
-	ProfileEnergySave   SystemProfile = "ENERGYSAVE"
-	ProfileSilent       SystemProfile = "SILENT"
-	ProfileMaxPerf      SystemProfile = "MAXPERFORMACE"
-	ProfileEntertainment SystemProfile = "ENTERTAINMENT"
-)
-
 type ChargeType string
 
 const (
-	ChargeTypeUnknown       ChargeType = "Unknown"
-	ChargeTypeNotAvailable  ChargeType = "N/A"
-	ChargeTypeTrickle        ChargeType = "Trickle"
-	ChargeTypeFast           ChargeType = "Fast"
-	ChargeTypeStandard       ChargeType = "Standard"
-	ChargeTypeAdaptive       ChargeType = "Adaptive"
-	ChargeTypeCustom         ChargeType = "Custom"
-	ChargeTypeLongLife       ChargeType = "LongLife"
-	ChargeTypeBypass         ChargeType = "Bypass"
+	ChargeTypeUnknown      ChargeType = "Unknown"
+	ChargeTypeNotAvailable ChargeType = "N/A"
+	ChargeTypeTrickle      ChargeType = "Trickle"
+	ChargeTypeFast         ChargeType = "Fast"
+	ChargeTypeStandard     ChargeType = "Standard"
+	ChargeTypeAdaptive     ChargeType = "Adaptive"
+	ChargeTypeCustom       ChargeType = "Custom"
+	ChargeTypeLongLife     ChargeType = "LongLife"
+	ChargeTypeBypass       ChargeType = "Bypass"
 )

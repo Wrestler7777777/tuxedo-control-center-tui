@@ -1,7 +1,7 @@
-# TUXEDO Control Center — Go TUI Design (plan only, not yet implemented)
+# TUXEDO Control Center — Go TUI Design
 
-Status: design proposal, awaiting approval. No Go code exists yet; this document is the
-contract for what gets built and in what order.
+Status: implemented. This document was the original design contract; `REQUIREMENTS.md` is
+the authoritative daemon surface and `REMAINING-WORK.md` tracks remaining gaps.
 
 ## Goal
 
@@ -39,8 +39,8 @@ native dependencies beyond the D-Bus library (pure Go).
 
 - D-Bus well-known name: `com.tuxedocomputers.tccd`
 - Object path: `/com/tuxedocomputers/tccd`
-- ~57 daemon methods, ~35 of which are read-only getters (majority are `GetXxxJSON`/
-  `GetXxx` returning a JSON string or simple scalar). Full signatures live in
+- 62 daemon methods — 50 read-only getters (majority `GetXxxJSON`/`GetXxx` returning a
+  JSON string or simple scalar) and 12 writers — plus the `ModeReapplyPendingChanged` signal. Full signatures live in
   `src/service-app/classes/TccDBusInterface.ts` (`configureMembers`) and are the authoritative
   contract; the Go client must mirror them field-for-field.
 

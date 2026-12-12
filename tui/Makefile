@@ -3,7 +3,7 @@ GO ?= go
 SOURCES := $(shell find cmd internal -name '*.go')
 
 bin/tcc-tui: $(SOURCES)
-	$(GO) build -o $@ ./cmd/tcc-tui
+	CGO_ENABLED=0 $(GO) build -o $@ ./cmd/tcc-tui
 
 tui: bin/tcc-tui
 
