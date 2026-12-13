@@ -44,7 +44,7 @@ SIGHUP reload). The TUI is never run as sudo; only the tccd call is elevated.
   `generateProfileId`) and appends it to the custom list, then persists. Cancel
   closes without changes. Render-verified via tmux.
 - **Edit (`e`):** opens over the selected profile and edits every attribute across
-  its groups — display (brightness, refresh rate, x/y resolution), cpu (online
+  its groups — display (brightness, refresh rate), cpu (online
   cores, scaling min/max freq, energy-performance preference, no-turbo), webcam
   (status), fan (profile, min/max/offset speed), odmProfile (name), nvidia
   PowerCTRL (CTGP offset). `j`/`k` or `↑`/`↓` move fields, `←`/`→` (h/l) adjust, `Enter` saves,

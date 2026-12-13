@@ -448,8 +448,6 @@ func screenDisplays(m *Model) string {
 		b.WriteString("\n")
 		b.WriteString(kv("Refresh rate", fmt.Sprintf("%.1f Hz", s.ActiveProfile.Display.RefreshRate)))
 		b.WriteString("\n")
-		b.WriteString(kv("Resolution", fmt.Sprintf("%dx%d", s.ActiveProfile.Display.XResolution, s.ActiveProfile.Display.YResolution)))
-		b.WriteString("\n")
 	}
 	if len(s.DisplayModes) > 0 {
 		b.WriteString("\n")
@@ -721,8 +719,6 @@ func profileDetailsLines(p models.Profile) string {
 	}
 	if p.Display != nil {
 		b.WriteString(kv("Display brightness", fmt.Sprintf("%.1f%%", p.Display.Brightness)))
-		b.WriteString("\n")
-		b.WriteString(kv("Display resolution", fmt.Sprintf("%dx%d", p.Display.XResolution, p.Display.YResolution)))
 		b.WriteString("\n")
 	} else {
 		b.WriteString(kv("Display", "(not set)"))

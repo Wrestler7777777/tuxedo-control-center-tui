@@ -249,8 +249,6 @@ func popupFields(p *models.Profile) []popupField {
 		f = append(f,
 			floatFieldUnit("display brightness", func() float64 { return p.Display.Brightness }, func(v float64) { p.Display.Brightness = v }, 1, 0, 100, "%"),
 			floatFieldUnit("display refresh rate", func() float64 { return p.Display.RefreshRate }, func(v float64) { p.Display.RefreshRate = v }, 1, 0, 1000, " Hz"),
-			intField("display x resolution", func() int { return p.Display.XResolution }, func(v int) { p.Display.XResolution = v }, 1, 0, 10000),
-			intField("display y resolution", func() int { return p.Display.YResolution }, func(v int) { p.Display.YResolution = v }, 1, 0, 10000),
 		)
 	}
 	if p.CPU != nil {
