@@ -4,6 +4,10 @@ A separate terminal UI for TUXEDO laptop control, living alongside the Electron/
 It is a read-and-write client of the local `tccd` daemon (`com.tuxedocomputers.tccd`, object
 path `/com/tuxedocomputers/tccd`); the daemon is not modified or spawned by this app.
 
+## Dashboard
+
+![TCC TUI dashboard](docs/dashboard.png)
+
 ## Requirements
 
 - Go (module: `github.com/tuxedocomputers/tuxedo-control-center/tui`)
