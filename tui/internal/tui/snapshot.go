@@ -442,9 +442,9 @@ func Refresh(c *dbus.Client, s *Snapshot, slow bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	defer func() {
-		if recover() != nil {
+		if r := recover(); r != nil {
 			s.Healthy = false
-			s.Error = "refresh panic"
+			s.Error = fmt.Sprintf("refresh panic: %v", r)
 		}
 	}()
 	if slow {

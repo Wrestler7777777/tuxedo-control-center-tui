@@ -54,9 +54,9 @@ func generateProfileID() string {
 	return strconv.FormatInt(n, 36) + strconv.FormatInt(time.Now().UnixNano(), 36)
 }
 
-// deepCopyProfile returns a Profile whose pointer sub-structs are freshly
-// allocated, so editing the copy never mutates the snapshot's profile. Fan's
-// CustomFanCurve is shared (it is not edited here).
+// deepCopyProfile returns a Profile whose pointer sub-structs and slice fields
+// (ODM TDP values, the fan's custom-curve tables) are freshly allocated, so
+// editing the copy never mutates the snapshot's profile.
 func deepCopyProfile(p models.Profile) models.Profile {
 	c := p
 	if p.Display != nil {
@@ -77,6 +77,12 @@ func deepCopyProfile(p models.Profile) models.Profile {
 	}
 	if p.Fan != nil {
 		f := *p.Fan
+		if p.Fan.CustomFanCurve.TableCPU != nil {
+			f.CustomFanCurve.TableCPU = append([]models.FanTableEntry(nil), p.Fan.CustomFanCurve.TableCPU...)
+		}
+		if p.Fan.CustomFanCurve.TableGPU != nil {
+			f.CustomFanCurve.TableGPU = append([]models.FanTableEntry(nil), p.Fan.CustomFanCurve.TableGPU...)
+		}
 		c.Fan = &f
 	}
 	if p.ODMProfile != nil {

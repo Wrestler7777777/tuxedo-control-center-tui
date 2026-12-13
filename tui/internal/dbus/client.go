@@ -2,6 +2,7 @@ package dbus
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -12,6 +13,9 @@ const (
 	WellKnownName = "com.tuxedocomputers.tccd"
 	ObjectPath    = "/com/tuxedocomputers/tccd"
 )
+
+// ErrNotConnected is returned when the D-Bus client has no live connection.
+var ErrNotConnected = errors.New("dbus: not connected")
 
 // methodPrefixes the daemon interface onto a bare method name; godbus requires the
 // interface to be part of the method string (e.g. "com.tuxedocomputers.tccd.GetDeviceName").
@@ -48,7 +52,7 @@ func (c *Client) Close() error {
 
 func (c *Client) Call(method string) ([]interface{}, error) {
 	if c == nil || c.conn == nil {
-		return nil, fmt.Errorf("dbus: not connected")
+		return nil, ErrNotConnected
 	}
 	call := c.conn.Object(WellKnownName, c.path).Call(c.method(method), 0)
 	if call.Err != nil {
@@ -156,7 +160,7 @@ func (c *Client) GetStringSlice(method string) ([]string, error) {
 // CallOut invokes a write method with one in-arg.
 func (c *Client) CallOut(method string, in any) (interface{}, error) {
 	if c == nil || c.conn == nil {
-		return nil, fmt.Errorf("dbus: not connected")
+		return nil, ErrNotConnected
 	}
 	call := c.conn.Object(WellKnownName, c.path).Call(c.method(method), 0, in)
 	if call.Err != nil {
@@ -187,7 +191,7 @@ func (c *Client) CallOutBool(method string, in any) (bool, error) {
 // CallOutNoOut invokes a write method with one in-arg that returns nothing.
 func (c *Client) CallOutNoOut(method string, in any) error {
 	if c == nil || c.conn == nil {
-		return fmt.Errorf("dbus: not connected")
+		return ErrNotConnected
 	}
 	call := c.conn.Object(WellKnownName, c.path).Call(c.method(method), 0, in)
 	if call.Err != nil {

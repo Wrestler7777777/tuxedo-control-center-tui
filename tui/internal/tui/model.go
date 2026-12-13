@@ -36,6 +36,17 @@ var screens = []string{
 	"Keyboard & Lightbar",
 }
 
+// Screen indices mirror the order of the screens slice above.
+const (
+	dashboardScreen = iota // Dashboard
+	profilesScreen         // Profiles
+	fansScreen             // Fans & Sensors
+	gpuScreen              // GPU & Power
+	displaysScreen         // Displays
+	settingsScreen         // Settings & Charging
+	keyboardScreen         // Keyboard & Lightbar
+)
+
 const (
 	initialReconnectBackoff = time.Second
 	maxReconnectBackoff     = 30 * time.Second

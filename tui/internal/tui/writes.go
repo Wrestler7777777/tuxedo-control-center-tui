@@ -71,7 +71,7 @@ func writeCmdNoOut(m *Model, what string, fn func() error) tea.Cmd {
 
 func handleWriteKey(m *Model, key string) (tea.Cmd, bool) {
 	switch m.screen {
-	case 1:
+	case profilesScreen:
 		all := allProfiles(m.snapshot)
 		if key == "j" || key == "down" {
 			if len(all) > 0 {
@@ -100,14 +100,14 @@ func handleWriteKey(m *Model, key string) (tea.Cmd, bool) {
 		if key == "enter" {
 			return applyProfileCmd(m), true
 		}
-	case 3:
+	case gpuScreen:
 		if key == "d" {
 			cur := m.snapshot.DGpuD0Metrics
 			return writeCmdNoOut(m, "dGPU D0 metrics", func() error {
 				return m.client.CallOutNoOut("SetDGpuD0Metrics", !cur)
 			}), true
 		}
-	case 5:
+	case settingsScreen:
 		if key == "p" {
 			return cycleChargingCmd(m, true), true
 		}
@@ -129,7 +129,7 @@ func handleWriteKey(m *Model, key string) (tea.Cmd, bool) {
 				return m.client.CallOutNoOut("SetFnLockStatus", !cur)
 			}), true
 		}
-	case 6:
+	case keyboardScreen:
 		if key == "e" {
 			startEditMode(m)
 			return nil, true

@@ -102,19 +102,19 @@ func renderBody(m *Model) string {
 		return renderProfilePopup(m)
 	}
 	switch m.screen {
-	case 0:
+	case dashboardScreen:
 		return screenDashboard(m)
-	case 1:
+	case profilesScreen:
 		return screenProfiles(m)
-	case 2:
+	case fansScreen:
 		return screenFans(m)
-	case 3:
+	case gpuScreen:
 		return screenGPU(m)
-	case 4:
+	case displaysScreen:
 		return screenDisplays(m)
-	case 5:
+	case settingsScreen:
 		return screenSettings(m)
-	case 6:
+	case keyboardScreen:
 		return screenKeyboard(m)
 	}
 	return ""
@@ -677,7 +677,7 @@ func lightbarStateRow(st *models.LightbarState, editField int, caps models.Light
 // surfaced on that screen.
 var screenMethods = map[int][]string{
 	0: {"GetDeviceName", "TuxedoWmiAvailable", "FanHwmonAvailable", "GetFanDataJSON", "GetSensorDataCollectionStatus", "GetIGpuInfoValuesJSON", "GetDGpuInfoValuesJSON", "GetCpuPowerValuesJSON", "GetPrimeState", "TccdVersion", "DeviceHasAquaris", "WebcamSWAvailable", "GetWebcamSWStatus", "GetIGpuAvailable", "GetDGpuAvailable"},
-	1: {"GetActiveProfileJSON", "GetCustomProfilesJSON", "GetDefaultProfilesJSON", "GetDefaultValuesProfileJSON", "ODMPowerLimitsJSON", "ODMProfilesAvailable"},
+	1: {"GetActiveProfileJSON", "GetCustomProfilesJSON", "GetDefaultProfilesJSON", "GetProfilesJSON", "GetDefaultValuesProfileJSON", "ODMPowerLimitsJSON", "ODMProfilesAvailable"},
 	2: {"GetFanDataJSON", "GetFansMinSpeed", "GetFansOffAvailable", "FanHwmonAvailable", "GetSensorDataCollectionStatus"},
 	3: {"GetIGpuInfoValuesJSON", "GetDGpuInfoValuesJSON", "GetIGpuAvailable", "GetDGpuAvailable", "GetNVIDIAPowerCTRLDefaultPowerLimit", "GetNVIDIAPowerCTRLMaxPowerLimit", "GetNVIDIAPowerCTRLAvailable", "GetCpuPowerValuesJSON", "GetIsUnsupportedConfigurableTGPDevice", "GetPrimeState", "GetDGpuD0Metrics"},
 	4: {"GetDisplayModesJSON", "GetForceYUV420OutputSwitchAvailable", "GetWebcamSWStatus", "WebcamSWAvailable", "GetIsX11"},
