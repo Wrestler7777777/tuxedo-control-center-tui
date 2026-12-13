@@ -188,10 +188,11 @@ Navigation: left/right arrow keys (`h`/`l`) switch screens; `q`/Ctrl-C quits.
     is elevated via pkexec (polkit auth prompt).
   - **Cancel** closes the popup without changes.
 - **Edit profile popup** (trigger `e`, cursor on a profile): edits every attribute of the
-  selected profile across its groups — display (brightness, refreshRate, x/yResolution),
+  selected profile across its groups — display (brightness, refreshRate),
   cpu (onlineCores, scaling min/max frequency, energy-performance preference, noTurbo),
   webcam (status), fan (fanProfile, min/max/offset fanspeed), odmProfile (name),
-  odmPowerLimits (tdpValues), nvidiaPowerCTRLProfile (cTGPOffset).
+  nvidiaPowerCTRLProfile (cTGPOffset). `odmPowerLimits.tdpValues` is an array, shown but
+  not adjusted here.
   - **Save** rewrites the profile in the list and persists it via `pkexec <tccd> --new_profiles
     <tmpfile>` — the same privileged write as add-profile. Only **custom** profiles are
     editable (system/default profiles are built-in). The TUI is not run as sudo; only the

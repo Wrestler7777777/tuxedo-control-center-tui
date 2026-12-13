@@ -4,6 +4,31 @@ Status (2026-12-10): all audited code gaps are implemented and verified against 
 live `tccd` on Tuxedo hardware. `go build ./...`, `go vet ./...`, `gofmt -l`, and
 `go mod tidy` are clean; `make tui` builds the static `bin/tcc-tui`.
 
+## Code review findings (2026-12-13)
+
+A full-codebase review of the TUI (verdict: correct, confidence 0.7) surfaced four
+non-blocking issues plus one stale doc line. All are now addressed and verified (`go build ./...`, `go vet ./...`, `gofmt -l` clean; `bin/tcc-tui` rebuilt):
+
+1. **Active-profile marker matched by name (P2).** `renderProfileRow`
+   (`internal/tui/screens.go:256`) marks the active row by
+   `p.Name == ActiveProfile.Name`; the GUI's `isProfileActive` matches by **id**. Names
+   are user-settable and can collide, so the `*` marker could land on the wrong or
+   multiple rows. Fixed: match by `ID`.
+2. **Dead `ActiveProfileRaw` + redundant D-Bus call (P3).** `fetchSlow`
+   (`internal/tui/snapshot.go`) fetches `GetActiveProfileJSON` twice per slow refresh —
+   once via `GetJSON` into `ActiveProfile`, again via `GetString` into `ActiveProfileRaw`,
+   which is never read. Fixed: dropped the dead field and the redundant call.
+3. **Incomplete per-screen error surfacing (P3).** The `screenMethods` map
+   (`internal/tui/screens.go:678-686`) omits methods several screens actually render, so
+   their raw errors never appear in that screen's `screenErrorLines` (only the global
+   banner after 2+ failures). Fixed: added the missing methods per screen.
+4. **Lightbar `"{}"` sentinel (P3).** `fetchSlow` treats only `""`/`"null"` as no-lightbar
+   (`internal/tui/snapshot.go:383`), but the daemon default payload is `'{}'`, which
+   unmarshals into a phantom zero `LightbarState`. Fixed: added `"{}"` to the nil check.
+5. **Stale `REQUIREMENTS.md` edit-popup spec.** It still lists `x/yResolution` and
+   `tdpValues` as edited, stale vs the implemented resolution-free editor. Fixed: aligned the
+   spec with the implemented editor.
+
 ## Code gaps — resolved
 
 1. **Daemon getters.** Every method in `TccDBusInterface.ts` is now called.

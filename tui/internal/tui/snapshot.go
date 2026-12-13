@@ -56,7 +56,6 @@ type Snapshot struct {
 
 	// Slow fields (profiles/settings cadence).
 	ActiveProfile           models.Profile
-	ActiveProfileRaw        string
 	CustomProfiles          []models.Profile
 	DefaultProfiles         []models.Profile
 	Profiles                []models.Profile
@@ -292,12 +291,6 @@ func (s *Snapshot) fetchSlow(c *dbus.Client) {
 	} else {
 		s.failErr("GetActiveProfileJSON", err)
 	}
-	if v, err := c.GetString("GetActiveProfileJSON"); err == nil {
-		s.ActiveProfileRaw = v
-		s.ok("GetActiveProfileJSON")
-	} else {
-		s.failErr("GetActiveProfileJSON", err)
-	}
 	var custom []models.Profile
 	if err := c.GetJSON("GetCustomProfilesJSON", &custom); err == nil {
 		s.CustomProfiles = custom
@@ -374,13 +367,13 @@ func (s *Snapshot) fetchSlow(c *dbus.Client) {
 	} else {
 		s.failErr("GetKeyboardStatesJSON", err)
 	}
-	// Lightbar: the daemon returns the literal string "null" when there is no
-	// lightbar state; treat that as nil rather than a phantom zero state.
+	// Lightbar: the daemon may return "{}", "null", or "" when there is no
+	// lightbar state; treat those as nil rather than a phantom zero state.
 	if raw, err := c.GetString("GetLightbarStatesJSON"); err != nil {
 		s.failErr("GetLightbarStatesJSON", err)
 	} else {
 		trimmed := strings.TrimSpace(raw)
-		if trimmed == "" || trimmed == "null" {
+		if trimmed == "" || trimmed == "null" || trimmed == "{}" {
 			s.LightbarStates = nil
 			s.ok("GetLightbarStatesJSON")
 		} else {

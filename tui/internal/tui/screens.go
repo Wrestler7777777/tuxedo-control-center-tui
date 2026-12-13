@@ -253,7 +253,7 @@ func screenDashboard(m *Model) string {
 // renderProfileRow renders one profile list row with the cursor and the
 // active marker.
 func renderProfileRow(m *Model, idx int, p models.Profile) string {
-	active := p.Name != "" && p.Name == m.snapshot.ActiveProfile.Name
+	active := p.ID != "" && p.ID == m.snapshot.ActiveProfile.ID
 	prefix := "  "
 	if idx == m.profileIndex {
 		prefix = "> "
@@ -676,12 +676,12 @@ func lightbarStateRow(st *models.LightbarState, editField int, caps models.Light
 // screenMethods maps each screen to the daemon methods whose failures should be
 // surfaced on that screen.
 var screenMethods = map[int][]string{
-	0: {"GetDeviceName", "TuxedoWmiAvailable", "FanHwmonAvailable", "GetFanDataJSON", "GetSensorDataCollectionStatus", "GetIGpuInfoValuesJSON", "GetDGpuInfoValuesJSON", "GetCpuPowerValuesJSON", "GetPrimeState"},
+	0: {"GetDeviceName", "TuxedoWmiAvailable", "FanHwmonAvailable", "GetFanDataJSON", "GetSensorDataCollectionStatus", "GetIGpuInfoValuesJSON", "GetDGpuInfoValuesJSON", "GetCpuPowerValuesJSON", "GetPrimeState", "TccdVersion", "DeviceHasAquaris", "WebcamSWAvailable", "GetWebcamSWStatus", "GetIGpuAvailable", "GetDGpuAvailable"},
 	1: {"GetActiveProfileJSON", "GetCustomProfilesJSON", "GetDefaultProfilesJSON", "GetDefaultValuesProfileJSON", "ODMPowerLimitsJSON", "ODMProfilesAvailable"},
 	2: {"GetFanDataJSON", "GetFansMinSpeed", "GetFansOffAvailable", "FanHwmonAvailable", "GetSensorDataCollectionStatus"},
-	3: {"GetIGpuInfoValuesJSON", "GetDGpuInfoValuesJSON", "GetIGpuAvailable", "GetDGpuAvailable", "GetNVIDIAPowerCTRLDefaultPowerLimit", "GetNVIDIAPowerCTRLMaxPowerLimit", "GetNVIDIAPowerCTRLAvailable", "GetCpuPowerValuesJSON", "GetIsUnsupportedConfigurableTGPDevice"},
-	4: {"GetDisplayModesJSON", "GetForceYUV420OutputSwitchAvailable", "GetWebcamSWStatus", "WebcamSWAvailable"},
-	5: {"GetSettingsJSON", "GetChargingProfilesAvailable", "GetCurrentChargingProfile", "GetChargingPrioritiesAvailable", "GetCurrentChargingPriority", "GetChargeStartAvailableThresholds", "GetChargeEndAvailableThresholds", "GetChargeType", "GetChargeStartThreshold", "GetChargeEndThreshold"},
+	3: {"GetIGpuInfoValuesJSON", "GetDGpuInfoValuesJSON", "GetIGpuAvailable", "GetDGpuAvailable", "GetNVIDIAPowerCTRLDefaultPowerLimit", "GetNVIDIAPowerCTRLMaxPowerLimit", "GetNVIDIAPowerCTRLAvailable", "GetCpuPowerValuesJSON", "GetIsUnsupportedConfigurableTGPDevice", "GetPrimeState", "GetDGpuD0Metrics"},
+	4: {"GetDisplayModesJSON", "GetForceYUV420OutputSwitchAvailable", "GetWebcamSWStatus", "WebcamSWAvailable", "GetIsX11"},
+	5: {"GetSettingsJSON", "GetChargingProfilesAvailable", "GetCurrentChargingProfile", "GetChargingPrioritiesAvailable", "GetCurrentChargingPriority", "GetChargeStartAvailableThresholds", "GetChargeEndAvailableThresholds", "GetChargeType", "GetChargeStartThreshold", "GetChargeEndThreshold", "GetFnLockSupported", "GetFnLockStatus", "GetKeyboardStatesJSON", "GetLightbarStatesJSON"},
 	6: {"GetKeyboardCapabilitiesJSON", "GetLightbarCapabilitiesJSON", "GetKeyboardStatesJSON", "GetLightbarStatesJSON"},
 }
 
