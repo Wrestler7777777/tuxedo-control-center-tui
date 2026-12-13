@@ -39,7 +39,7 @@ type Snapshot struct {
 	IGpuAvailable        int32
 	DGpuAvailable        int32
 	PrimeState           string
-	CpuPower             models.CpuPower
+	CPUPower             models.CpuPower
 	SensorDataStatus     bool
 	DGpuD0Metrics        bool
 	FnLockSupported      bool
@@ -103,6 +103,7 @@ func (s *Snapshot) failErr(method string, err error) {
 	}
 	s.Errors[method] = err.Error()
 }
+
 func (s *Snapshot) fetchFast(c *dbus.Client) {
 	if v, err := c.GetString("GetDeviceName"); err == nil {
 		s.DeviceName = v
@@ -197,7 +198,7 @@ func (s *Snapshot) fetchFast(c *dbus.Client) {
 	}
 	var cpu models.CpuPower
 	if err := c.GetJSON("GetCpuPowerValuesJSON", &cpu); err == nil {
-		s.CpuPower = cpu
+		s.CPUPower = cpu
 		s.ok("GetCpuPowerValuesJSON")
 	} else {
 		s.failErr("GetCpuPowerValuesJSON", err)
@@ -283,6 +284,7 @@ func (s *Snapshot) fetchFast(c *dbus.Client) {
 		s.failErr("GetChargeType", err)
 	}
 }
+
 func (s *Snapshot) fetchSlow(c *dbus.Client) {
 	var active models.Profile
 	if err := c.GetJSON("GetActiveProfileJSON", &active); err == nil {
@@ -425,6 +427,7 @@ func (s *Snapshot) fetchSlow(c *dbus.Client) {
 		s.failErr("GetChargeEndAvailableThresholds", err)
 	}
 }
+
 func parseStringArray(raw string) []string {
 	var arr []string
 	if err := json.Unmarshal([]byte(raw), &arr); err == nil {

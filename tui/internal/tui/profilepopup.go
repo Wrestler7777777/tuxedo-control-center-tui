@@ -166,14 +166,6 @@ func clampInt(v, min, max int) int {
 	return v
 }
 
-func floatField(label string, get func() float64, set func(float64), step, min, max float64) popupField {
-	return popupField{
-		label:   label,
-		display: func() string { return fmt.Sprintf("%g", get()) },
-		adjust:  func(d int) { set(clampFloat(get()+float64(d)*step, min, max)) },
-	}
-}
-
 // floatFieldUnit is floatField with a unit suffix appended to the displayed
 // value, for fields whose unit the GUI shows (percent, hertz, watts).
 func floatFieldUnit(label string, get func() float64, set func(float64), step, min, max float64, unit string) popupField {
@@ -243,8 +235,10 @@ func textField(label string, get func() string, set func(string)) popupField {
 // Best-guess value sets. These are device-dependent (the GUI reads them from
 // sysfs / the fan table); the daemon validates on write, so a wrong pick is a
 // graceful rejection rather than corruption.
-var eppOptions = []string{"power", "balance_performance", "performance"}
-var fanOptions = []string{"Silent", "Quiet", "Balanced", "Performance"}
+var (
+	eppOptions = []string{"power", "balance_performance", "performance"}
+	fanOptions = []string{"Silent", "Quiet", "Balanced", "Performance"}
+)
 
 // popupFields builds the editable field list for a profile, including only the
 // groups the profile actually carries. tdpValues (an array) is shown but not
@@ -252,13 +246,15 @@ var fanOptions = []string{"Silent", "Quiet", "Balanced", "Performance"}
 func popupFields(p *models.Profile) []popupField {
 	var f []popupField
 	if p.Display != nil {
-		f = append(f,
+		f = append(
+			f,
 			floatFieldUnit("display brightness", func() float64 { return p.Display.Brightness }, func(v float64) { p.Display.Brightness = v }, 1, 0, 100, "%"),
 			floatFieldUnit("display refresh rate", func() float64 { return p.Display.RefreshRate }, func(v float64) { p.Display.RefreshRate = v }, 1, 0, 1000, " Hz"),
 		)
 	}
 	if p.CPU != nil {
-		f = append(f,
+		f = append(
+			f,
 			intField("cpu online cores", func() int { return p.CPU.OnlineCores }, func(v int) { p.CPU.OnlineCores = v }, 1, 0, 1024),
 			freqField("cpu scaling min freq", func() float64 { return p.CPU.ScalingMinFrequency }, func(v float64) { p.CPU.ScalingMinFrequency = v }, 100000, 0, 1e7), // 0.1 GHz step
 			enumField("cpu energy preference", func() string { return p.CPU.EnergyPerformancePreference }, func(v string) { p.CPU.EnergyPerformancePreference = v }, eppOptions),
@@ -275,7 +271,8 @@ func popupFields(p *models.Profile) []popupField {
 		f = append(f, boolField("webcam status", func() bool { return p.Webcam.Status }, func(v bool) { p.Webcam.Status = v }))
 	}
 	if p.Fan != nil {
-		f = append(f,
+		f = append(
+			f,
 			enumField("fan profile", func() string { return p.Fan.FanProfile }, func(v string) { p.Fan.FanProfile = v }, fanOptions),
 			floatFieldUnit("fan min speed", func() float64 { return p.Fan.MinimumFanspeed }, func(v float64) { p.Fan.MinimumFanspeed = v }, 1, 0, 100, "%"),
 			floatFieldUnit("fan max speed", func() float64 { return p.Fan.MaximumFanspeed }, func(v float64) { p.Fan.MaximumFanspeed = v }, 1, 0, 100, "%"),
@@ -515,16 +512,20 @@ func deletePopupKey(m *Model, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // renderProfilePopup renders the active Profiles popup as a modal box.
 func renderProfilePopup(m *Model) string {
 	var b strings.Builder
-	if m.popup == popupAdd {
+	switch m.popup {
+	case popupAdd:
 		b.WriteString(styleHead.Render("Add profile"))
 		b.WriteString("\n\n")
-		b.WriteString(styleKey.Render("name") + "  " + styleVal.Render(m.popupName) + styleFocus.Render("▏"))
+		b.WriteString(styleKey.Render("name"))
+		b.WriteString("  ")
+		b.WriteString(styleVal.Render(m.popupName))
+		b.WriteString(styleFocus.Render("▏"))
 		b.WriteString("\n")
 		if m.popupErr != "" {
 			b.WriteString(styleErr.Render(m.popupErr))
 			b.WriteString("\n")
 		}
-	} else if m.popup == popupDelete {
+	case popupDelete:
 		b.WriteString(styleHead.Render("Delete profile: " + m.popupEdit.Name))
 		b.WriteString("\n\n")
 		b.WriteString("Really delete this profile?")
@@ -533,19 +534,21 @@ func renderProfilePopup(m *Model) string {
 			b.WriteString(styleErr.Render(m.popupErr))
 			b.WriteString("\n")
 		}
-	} else {
+	default:
 		b.WriteString(styleHead.Render("Edit profile: " + m.popupEdit.Name))
 		b.WriteString("\n\n")
 		fields := popupFields(&m.popupEdit)
 		for i, f := range fields {
 			if i == m.popupField {
-				b.WriteString(styleGood.Render("▸ ") +
-					styleKey.Render(fmt.Sprintf("%-24s", f.label)) + " " +
-					styleFocus.Render(f.display()))
+				b.WriteString(styleGood.Render("▸ "))
+				b.WriteString(styleKey.Render(fmt.Sprintf("%-24s", f.label)))
+				b.WriteString(" ")
+				b.WriteString(styleFocus.Render(f.display()))
 			} else {
-				b.WriteString("  " +
-					styleKey.Render(fmt.Sprintf("%-24s", f.label)) + " " +
-					styleVal.Render(f.display()))
+				b.WriteString("  ")
+				b.WriteString(styleKey.Render(fmt.Sprintf("%-24s", f.label)))
+				b.WriteString(" ")
+				b.WriteString(styleVal.Render(f.display()))
 			}
 			b.WriteString("\n")
 		}

@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	styleTitle   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#FFD700"))
+	_            = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#FFD700"))
 	styleHead    = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#87CEFA"))
 	styleKey     = lipgloss.NewStyle().Foreground(lipgloss.Color("#AAAAAA"))
 	styleVal     = lipgloss.NewStyle().Foreground(lipgloss.Color("#EAEAEA"))
@@ -92,7 +92,8 @@ func render(m *Model) string {
 		if m.statusErr {
 			st = styleErr
 		}
-		b.WriteString("\n" + st.Render(m.status))
+		b.WriteString("\n")
+		b.WriteString(st.Render(m.status))
 	}
 	return b.String()
 }
@@ -204,7 +205,7 @@ func screenDashboard(m *Model) string {
 	b.WriteString("\n")
 	b.WriteString(kv("dGPU available", boolStr(s.DGpuAvailable > 0)))
 	b.WriteString("\n")
-	b.WriteString(kv("CPU power", fmt.Sprintf("%.1f W", s.CpuPower.PowerDraw)))
+	b.WriteString(kv("CPU power", fmt.Sprintf("%.1f W", s.CPUPower.PowerDraw)))
 	b.WriteString("\n")
 	b.WriteString(kv("iGPU", fmt.Sprintf("temp %.1f C  core %.0f MHz  %.1f W", s.IGpuInfo.Temp, s.IGpuInfo.CoreFrequency, s.IGpuInfo.PowerDraw)))
 	b.WriteString("\n")
@@ -410,10 +411,10 @@ func screenGPU(m *Model) string {
 	b.WriteString("\n")
 	b.WriteString(kv("dGPU D0 metrics", boolStr(s.DGpuD0Metrics)))
 	b.WriteString("\n")
-	b.WriteString(kv("CPU power draw", fmt.Sprintf("%.1f W", s.CpuPower.PowerDraw)))
+	b.WriteString(kv("CPU power draw", fmt.Sprintf("%.1f W", s.CPUPower.PowerDraw)))
 	b.WriteString("\n")
-	if s.CpuPower.MaxPowerLimit != nil {
-		b.WriteString(kv("CPU max power limit", fmt.Sprintf("%.1f W", *s.CpuPower.MaxPowerLimit)))
+	if s.CPUPower.MaxPowerLimit != nil {
+		b.WriteString(kv("CPU max power limit", fmt.Sprintf("%.1f W", *s.CPUPower.MaxPowerLimit)))
 		b.WriteString("\n")
 	}
 	b.WriteString(kv("NVIDIA PowerCTRL available", boolStr(s.NvidiaAvailable)))
@@ -645,7 +646,8 @@ func keyboardStateRow(i int, st models.KeyboardState, editZone, editField int, c
 	} else {
 		zone = "  " + zone
 	}
-	rgb := fmt.Sprintf("%s/%s/%s",
+	rgb := fmt.Sprintf(
+		"%s/%s/%s",
 		focusNum(st.Red, editField == 1),
 		focusNum(st.Green, editField == 2),
 		focusNum(st.Blue, editField == 3),
@@ -653,7 +655,8 @@ func keyboardStateRow(i int, st models.KeyboardState, editZone, editField int, c
 	if fptr(caps.MaxRed) > 0 || fptr(caps.MaxGreen) > 0 || fptr(caps.MaxBlue) > 0 {
 		rgb += fmt.Sprintf(" (max %.0f/%.0f/%.0f)", fptr(caps.MaxRed), fptr(caps.MaxGreen), fptr(caps.MaxBlue))
 	}
-	body := fmt.Sprintf("mode %d  brightness %s  %s",
+	body := fmt.Sprintf(
+		"mode %d  brightness %s  %s",
 		st.Mode,
 		focusPct(st.Brightness, caps.MaxBrightness, editField == 0),
 		rgb,
@@ -772,13 +775,7 @@ func fanChartRow(label string, speed, temp float64) string {
 	bar := strings.Repeat(".", width)
 	if speed >= 0 {
 		speedStr = fmt.Sprintf("%.0f%%", speed)
-		n := int(speed)
-		if n > width {
-			n = width
-		}
-		if n < 0 {
-			n = 0
-		}
+		n := max(min(int(speed), width), 0)
 		bar = strings.Repeat("#", n) + strings.Repeat(".", width-n)
 	}
 	tempStr := "n/a"

@@ -45,7 +45,7 @@ func perScreenHints(screen int) string {
 
 // writeCmd builds a tea.Cmd that runs fn (performing the D-Bus write) and
 // returns a writeResultMsg describing the outcome.
-func writeCmd(m *Model, what string, fn func() (bool, error)) tea.Cmd {
+func writeCmd(what string, fn func() (bool, error)) tea.Cmd {
 	return func() tea.Msg {
 		ok, err := fn()
 		if err != nil {
@@ -59,7 +59,7 @@ func writeCmd(m *Model, what string, fn func() (bool, error)) tea.Cmd {
 }
 
 // writeCmdNoOut is writeCmd for void write methods (no out-arg).
-func writeCmdNoOut(m *Model, what string, fn func() error) tea.Cmd {
+func writeCmdNoOut(what string, fn func() error) tea.Cmd {
 	return func() tea.Msg {
 		err := fn()
 		if err != nil {
@@ -103,7 +103,7 @@ func handleWriteKey(m *Model, key string) (tea.Cmd, bool) {
 	case gpuScreen:
 		if key == "d" {
 			cur := m.snapshot.DGpuD0Metrics
-			return writeCmdNoOut(m, "dGPU D0 metrics", func() error {
+			return writeCmdNoOut("dGPU D0 metrics", func() error {
 				return m.client.CallOutNoOut("SetDGpuD0Metrics", !cur)
 			}), true
 		}
@@ -125,7 +125,7 @@ func handleWriteKey(m *Model, key string) (tea.Cmd, bool) {
 		}
 		if key == "f" && m.snapshot.FnLockSupported {
 			cur := m.snapshot.FnLockStatus
-			return writeCmdNoOut(m, "Fn Lock", func() error {
+			return writeCmdNoOut("Fn Lock", func() error {
 				return m.client.CallOutNoOut("SetFnLockStatus", !cur)
 			}), true
 		}
@@ -196,7 +196,7 @@ func cycleChargingCmd(m *Model, profile bool) tea.Cmd {
 		}
 	}
 	next := list[(idx+1)%len(list)]
-	return writeCmd(m, fmt.Sprintf("%s '%s'", what, next), func() (bool, error) {
+	return writeCmd(fmt.Sprintf("%s '%s'", what, next), func() (bool, error) {
 		return m.client.CallOutBool(method, next)
 	})
 }
@@ -235,7 +235,7 @@ func cycleChargeThresholdCmd(m *Model, increase, isStart bool) tea.Cmd {
 		step = -1
 	}
 	next := list[(idx+step+len(list))%len(list)]
-	return writeCmd(m, fmt.Sprintf("%s %d%%", what, next), func() (bool, error) {
+	return writeCmd(fmt.Sprintf("%s %d%%", what, next), func() (bool, error) {
 		return m.client.CallOutBool(method, next)
 	})
 }
@@ -259,7 +259,7 @@ func cycleChargeTypeCmd(m *Model) tea.Cmd {
 		}
 	}
 	next := types[(idx+1)%len(types)]
-	return writeCmd(m, fmt.Sprintf("Charge type %s", next), func() (bool, error) {
+	return writeCmd(fmt.Sprintf("Charge type %s", next), func() (bool, error) {
 		return m.client.CallOutBool("SetChargeType", string(next))
 	})
 }
@@ -297,7 +297,7 @@ func commitEditCmd(m *Model) tea.Cmd {
 				return writeResultMsg{status: fmt.Sprintf("Encode lightbar state: %v", err), ok: false}
 			}
 		}
-		return writeCmd(m, "Lightbar states", func() (bool, error) {
+		return writeCmd("Lightbar states", func() (bool, error) {
 			return m.client.CallOutBool("SetLightbarStatesJSON", string(raw))
 		})
 	}
@@ -308,7 +308,7 @@ func commitEditCmd(m *Model) tea.Cmd {
 			return writeResultMsg{status: fmt.Sprintf("Encode keyboard states: %v", err), ok: false}
 		}
 	}
-	return writeCmd(m, "Keyboard states", func() (bool, error) {
+	return writeCmd("Keyboard states", func() (bool, error) {
 		return m.client.CallOutBool("SetKeyboardStatesJSON", string(raw))
 	})
 }
@@ -393,7 +393,7 @@ func (m *Model) fieldMax(field int) (float64, bool) {
 // cycleEditField advances the selected edit field, skipping fields whose cap is
 // unavailable (monochrome channels).
 func (m *Model) cycleEditField() {
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		m.editField = (m.editField + 1) % 4
 		if _, ok := m.fieldMax(m.editField); ok {
 			return
