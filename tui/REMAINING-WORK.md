@@ -81,9 +81,10 @@ SIGHUP reload). The TUI is never run as sudo; only the tccd call is elevated.
   ("Really delete this profile?"). `y`/`Y`/Enter confirms — removes the profile from the
   custom list (matched by id) and persists via pkexec, mirroring the GUI's
   `deleteCustomProfile`. `n`/`N`/Esc cancels. Only custom profiles are deletable.
-  Render + key-routing verified via a synthetic throwaway; pkexec persist not live-tested.
+  Render + key-routing verified via a synthetic throwaway; pkexec persist live-tested on
+  2026-12-27 (see below).
 
-## Live verification (2026-12-10, daemon 3.1.3)
+## Live verification (2026-12-10, daemon 3.1.3; historical)
 
 Rendered against the live daemon via tmux: Dashboard, Profiles, Displays, Settings,
 Keyboard — fan chart, iGPU/dGPU available, charging profile/priority, webcam status,
@@ -100,27 +101,54 @@ Not visually verifiable on this machine (daemon reports empty; rendering is guar
 non-empty checks and is in place): display modes (`'{}'`), keyboard modes (`modes:[]`),
 charging profile/priority lists (`[]`).
 
-Still untested (hardware-impacting, or no signal observed):
-- Profiles Enter-to-apply (SetTempProfile / SetTempProfileById) — changes the active
-  profile; not exercised.
-- Settings `c` → SetChargeType and `f` → SetFnLockStatus — empty/unsupported here.
-- `ModeReapplyPendingChanged` signal banner re-arm/clear — no signal observed.
-- Profile add/edit/delete persist via `pkexec tccd --new_profiles` — a privileged write to
-  `/etc/tcc/profiles`; not live-tested (privilege/hardware). The edit-popup field rendering
-  is compile- and wiring-verified; the delete-confirmation popup was render- and routing-
-  verified via a synthetic throwaway (daemon down; a live custom profile is needed).
+The 2026-12-27 results below supersede these historical untested items.
 
 ## Synthetic verification (2026-12-27)
 
-- Charging-list JSON parsing: valid and malformed payloads pass in
-  `internal/tui/snapshot_test.go` without Tuxedo hardware.
+- Synthetic coverage includes profile target routing, threshold cycling, popup
+  routing/deep-copy/cancel, persistence fallback, signal payload/banner handling,
+  and synthetic display/keyboard/charging rendering; all focused tests pass without
+  Tuxedo hardware.
 - `REQUIREMENTS.md` now matches the daemon's `SetTempProfile(profileName)` contract.
+
+## Live verification (2026-12-27, daemon 3.2.0)
+
+Focused checks after the final false-consume edge-case fix: `go test -count=1
+./internal/tui` passed; `go vet ./internal/tui` and `gofmt -l internal/tui` were clean,
+and `make -B tui` rebuilt `bin/tcc-tui`. Final tmux smoke showed the original custom
+list without `TUI verification 20261227` and Dashboard active profile `TUXEDO Defaults`.
+
+Driven in tmux:
+- Profiles Enter apply: `Temp profile 'My Gaming': OK`; restored `TUXEDO Defaults`,
+  and Dashboard again showed `Active profile TUXEDO Defaults`.
+- Add/edit/delete: the temporary `TUI verification 20261227` profile appeared in
+  the custom list; edit returned `edit profile: OK` and delete returned
+  `delete profile: OK` with a temporary polkit `YES` rule (removed afterward).
+  The default KDE polkit prompt was pending in tmux; without that rule edit/delete
+  could end in `Not authorized` or `signal: interrupt`.
+- Keyboard edit/save/restore returned `Keyboard states: OK`; slow refresh showed
+  brightness `10.0%`, then `0.0%` after restore.
+- Settings `c` returned `Charge type Standard: OK`, but direct `GetChargeType`
+  still returned `s ""`; `GetFnLockSupported` returned `b false`. `p`/`P`
+  reported `No Charging profile values available` / `No Charging priority values
+  available`; `]`/`<` reported `No Charge start/end threshold values available`.
+  The screen still shows `[]`, `-1%`, empty charge type, and unsupported Fn Lock.
+- Displays still has no modes (`{}`); keyboard capabilities still have
+  `modes:[]`, one zone, and zero lightbar capabilities. No real display-mode or
+  keyboard-mode list was available to cycle.
+- No real `ModeReapplyPendingChanged` signal was observed; the synthetic
+  payload/banner test covers pending, clear, and false-payload handling.
+
+Hardware limits remain: empty charge type, unsupported Fn Lock, `-1`/empty
+thresholds, empty charging lists, `{}` display modes, and empty keyboard modes.
 
 ## Agent handoff (2026-12-27)
 
 - `internal/tui/snapshot_test.go` is the only Go test file. Focused checks:
   `go test ./internal/tui -run TestParseStringArray -v`, `go vet ./internal/tui`, and
   `gofmt -l internal/tui`.
-- Synthetic `Snapshot` values can cover rendering and key routing without D-Bus; live
-  hardware is still needed for the profile, charge/FnLock, and signal writes listed above.
-- Next synthetic coverage: profile popup key routing and charge-threshold cycling.
+- Synthetic `Snapshot` values cover rendering and key routing without D-Bus; live
+  hardware remains limited to display modes (`{}`), keyboard modes (`modes:[]`), and
+  the unobserved mode-reapply signal.
+- Synthetic coverage now includes profile popup key routing and charge-threshold
+  cycling; the remaining hardware limits are recorded above.

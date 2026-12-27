@@ -138,6 +138,13 @@ func handleWriteKey(m *Model, key string) (tea.Cmd, bool) {
 	return nil, false
 }
 
+func profileApplyTarget(p models.Profile) (method, value string) {
+	if p.ID != "" {
+		return "SetTempProfileById", p.ID
+	}
+	return "SetTempProfile", p.Name
+}
+
 func applyProfileCmd(m *Model) tea.Cmd {
 	all := allProfiles(m.snapshot)
 	if len(all) == 0 {
@@ -147,14 +154,9 @@ func applyProfileCmd(m *Model) tea.Cmd {
 	}
 	m.clampProfileIndex()
 	next := all[m.profileIndex]
+	method, value := profileApplyTarget(next)
 	return func() tea.Msg {
-		var ok bool
-		var err error
-		if next.ID != "" {
-			ok, err = m.client.CallOutBool("SetTempProfileById", next.ID)
-		} else {
-			ok, err = m.client.CallOutBool("SetTempProfile", next.Name)
-		}
+		ok, err := m.client.CallOutBool(method, value)
 		w := fmt.Sprintf("Temp profile '%s'", next.Name)
 		if err != nil {
 			return writeResultMsg{status: fmt.Sprintf("%s: failed (%v)", w, err), ok: false}
@@ -201,6 +203,30 @@ func cycleChargingCmd(m *Model, profile bool) tea.Cmd {
 	})
 }
 
+func nextChargeThreshold(list []int32, current int32, increase bool) (int32, bool) {
+	if len(list) == 0 {
+		return 0, false
+	}
+	idx := -1
+	for i, v := range list {
+		if v == current {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		if increase {
+			return list[0], true
+		}
+		return list[len(list)-1], true
+	}
+	step := 1
+	if !increase {
+		step = -1
+	}
+	return list[(idx+step+len(list))%len(list)], true
+}
+
 func cycleChargeThresholdCmd(m *Model, increase, isStart bool) tea.Cmd {
 	s := m.snapshot
 	var list []int32
@@ -218,23 +244,12 @@ func cycleChargeThresholdCmd(m *Model, increase, isStart bool) tea.Cmd {
 		method = "SetChargeEndThreshold"
 		what = "Charge end threshold"
 	}
-	if len(list) == 0 {
+	next, ok := nextChargeThreshold(list, current, increase)
+	if !ok {
 		return func() tea.Msg {
 			return writeResultMsg{status: fmt.Sprintf("No %s values available", what), ok: false}
 		}
 	}
-	idx := -1
-	for i, v := range list {
-		if v == current {
-			idx = i
-			break
-		}
-	}
-	step := 1
-	if !increase {
-		step = -1
-	}
-	next := list[(idx+step+len(list))%len(list)]
 	return writeCmd(fmt.Sprintf("%s %d%%", what, next), func() (bool, error) {
 		return m.client.CallOutBool(method, next)
 	})

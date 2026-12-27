@@ -17,7 +17,13 @@ type writeResultMsg struct {
 	status string
 	ok     bool
 }
-type modeSignalMsg struct{}
+type profilesPersistResultMsg struct {
+	status         string
+	ok             bool
+	profileList    []models.Profile
+	profileListSet bool
+}
+type modeSignalMsg struct{ pending bool }
 type consumeResultMsg struct{ pending bool }
 type clearPendingMsg struct{}
 type reconnectTickMsg struct{}
@@ -281,10 +287,31 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.status = msg.status
 		m.statusErr = !msg.ok
 		return m, nil
+	case profilesPersistResultMsg:
+		m.status = msg.status
+		m.statusErr = !msg.ok
+		if msg.ok && msg.profileListSet {
+			// The next slow refresh restores the canonical combined list. Until
+			// then, use the custom+default fallback so the edit is visible.
+			m.snapshot.CustomProfiles = msg.profileList
+			m.snapshot.Profiles = nil
+			m.clampProfileIndex()
+			return m, slowRefresh(m.client, m.snapshot)
+		}
+		return m, nil
 	case modeSignalMsg:
-		// The daemon signalled that a mode re-apply is pending: refresh fast
-		// fields, consume the flag, and re-arm the signal subscription.
-		return m, tea.Batch(fastRefresh(m.client, m.snapshot), consumeReapplyPending(m.client), signalCmd(m.signalCh))
+		// A mode-reapply signal requires the slow profile/mode refresh, not just
+		// the fast fan/status refresh. Always re-arm the subscription.
+		m.pendingReapply = msg.pending
+		cmds := []tea.Cmd{
+			slowRefresh(m.client, m.snapshot),
+			consumeReapplyPending(m.client),
+			signalCmd(m.signalCh),
+		}
+		if msg.pending {
+			cmds = append(cmds, clearPending())
+		}
+		return m, tea.Batch(cmds...)
 	case consumeResultMsg:
 		m.pendingReapply = msg.pending
 		if msg.pending {

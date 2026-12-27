@@ -49,7 +49,7 @@ func render(m *Model) string {
 		b.WriteString("\n\n")
 	}
 	if m.pendingReapply {
-		b.WriteString(stylePending.Render("Mode reapply pending — refreshed from daemon"))
+		b.WriteString(stylePending.Render("mode reapply pending"))
 		b.WriteString("\n\n")
 	}
 	var degraded []string

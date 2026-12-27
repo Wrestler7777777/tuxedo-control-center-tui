@@ -131,7 +131,12 @@ func persistProfilesCmd(profiles []models.Profile, what string) tea.Cmd {
 		if err := cmd.Run(); err != nil {
 			return writeResultMsg{status: fmt.Sprintf("%s: pkexec failed: %v", what, err), ok: false}
 		}
-		return writeResultMsg{status: fmt.Sprintf("%s: OK", what), ok: true}
+		return profilesPersistResultMsg{
+			status:         fmt.Sprintf("%s: OK", what),
+			ok:             true,
+			profileList:    profiles,
+			profileListSet: true,
+		}
 	}
 }
 

@@ -15,9 +15,17 @@ func signalCmd(ch chan *dbus.Signal) tea.Cmd {
 		return nil
 	}
 	return func() tea.Msg {
-		if _, ok := <-ch; !ok {
+		sig, ok := <-ch
+		if !ok {
 			return nil
 		}
-		return modeSignalMsg{}
+		if sig == nil || len(sig.Body) != 1 {
+			return modeSignalMsg{pending: true}
+		}
+		pending, ok := sig.Body[0].(bool)
+		if !ok {
+			return modeSignalMsg{pending: true}
+		}
+		return modeSignalMsg{pending: pending}
 	}
 }
