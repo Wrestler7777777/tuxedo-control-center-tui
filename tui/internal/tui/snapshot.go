@@ -389,8 +389,13 @@ func (s *Snapshot) fetchSlow(c *dbus.Client) {
 		}
 	}
 	if v, err := c.GetString("GetChargingProfilesAvailable"); err == nil {
-		s.ChargingProfiles = parseStringArray(v)
-		s.ok("GetChargingProfilesAvailable")
+		profiles, parseErr := parseStringArray(v)
+		if parseErr != nil {
+			s.failErr("GetChargingProfilesAvailable", parseErr)
+		} else {
+			s.ChargingProfiles = profiles
+			s.ok("GetChargingProfilesAvailable")
+		}
 	} else {
 		s.failErr("GetChargingProfilesAvailable", err)
 	}
@@ -401,8 +406,13 @@ func (s *Snapshot) fetchSlow(c *dbus.Client) {
 		s.failErr("GetCurrentChargingProfile", err)
 	}
 	if v, err := c.GetString("GetChargingPrioritiesAvailable"); err == nil {
-		s.ChargingPriorities = parseStringArray(v)
-		s.ok("GetChargingPrioritiesAvailable")
+		priorities, parseErr := parseStringArray(v)
+		if parseErr != nil {
+			s.failErr("GetChargingPrioritiesAvailable", parseErr)
+		} else {
+			s.ChargingPriorities = priorities
+			s.ok("GetChargingPrioritiesAvailable")
+		}
 	} else {
 		s.failErr("GetChargingPrioritiesAvailable", err)
 	}
@@ -428,15 +438,15 @@ func (s *Snapshot) fetchSlow(c *dbus.Client) {
 	}
 }
 
-func parseStringArray(raw string) []string {
-	var arr []string
-	if err := json.Unmarshal([]byte(raw), &arr); err == nil {
-		return arr
-	}
+func parseStringArray(raw string) ([]string, error) {
 	if raw == "" {
-		return nil
+		return nil, nil
 	}
-	return []string{raw}
+	var arr []string
+	if err := json.Unmarshal([]byte(raw), &arr); err != nil {
+		return nil, err
+	}
+	return arr, nil
 }
 
 // Refresh fetches daemon state into s. slow chooses the profile/settings

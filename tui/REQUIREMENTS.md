@@ -116,7 +116,7 @@ Out of scope:
 
 | Method | In | Out | Notes |
 |---|---|---|---|
-| `SetTempProfile` | profile JSON (string) | bool | applied temporarily |
+| `SetTempProfile` | profile name (string) | bool | applied temporarily |
 | `SetTempProfileById` | profile ID (string) | bool | by ID |
 | `SetKeyboardStatesJSON` | JSON (string) | bool | replaces all keyboard states |
 | `SetLightbarStatesJSON` | JSON (string) | bool | replaces lightbar state |

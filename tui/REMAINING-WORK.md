@@ -109,3 +109,18 @@ Still untested (hardware-impacting, or no signal observed):
   `/etc/tcc/profiles`; not live-tested (privilege/hardware). The edit-popup field rendering
   is compile- and wiring-verified; the delete-confirmation popup was render- and routing-
   verified via a synthetic throwaway (daemon down; a live custom profile is needed).
+
+## Synthetic verification (2026-12-27)
+
+- Charging-list JSON parsing: valid and malformed payloads pass in
+  `internal/tui/snapshot_test.go` without Tuxedo hardware.
+- `REQUIREMENTS.md` now matches the daemon's `SetTempProfile(profileName)` contract.
+
+## Agent handoff (2026-12-27)
+
+- `internal/tui/snapshot_test.go` is the only Go test file. Focused checks:
+  `go test ./internal/tui -run TestParseStringArray -v`, `go vet ./internal/tui`, and
+  `gofmt -l internal/tui`.
+- Synthetic `Snapshot` values can cover rendering and key routing without D-Bus; live
+  hardware is still needed for the profile, charge/FnLock, and signal writes listed above.
+- Next synthetic coverage: profile popup key routing and charge-threshold cycling.
